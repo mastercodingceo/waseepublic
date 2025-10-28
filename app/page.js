@@ -11,6 +11,9 @@ export default function Home() {
   const [input, setInput] = useState({ keyword: "", message: "" });
   const [markers, setMarkers] = useState([]); // { id, marker, memos: [], overlay }
   const [searchKeyword, setSearchKeyword] = useState("");
+  const [searchKeywordInput, setSearchKeywordInput] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("전체"); // 👈 1. 카테고리 State 추가
+  const [categories, setCategories] = useState(["전체"]);
   const mapRef = useRef(null);
   const [isMobile, setIsMobile] = useState(false);
 
@@ -63,16 +66,21 @@ export default function Home() {
       // Firestore 메모 불러오기
       const snapshot = await getDocs(collection(db, "memos"));
       const loadedMarkers = [];
+      const allCategories = new Set(["전체"]);
 
       snapshot.forEach((docSnap) => {
         const data = docSnap.data();
         const position = new window.kakao.maps.LatLng(data.lat, data.lng);
         const marker = new window.kakao.maps.Marker({ position, map: mapObj });
 
+        if(data.category && data.category.trim()) {
+            allCategories.add(data.category.trim());
+        }
+
         const entry = {
           id: `${data.lat}-${data.lng}`,
           marker,
-          memos: [{ id: docSnap.id, keyword: data.keyword, message: data.message }],
+          memos: [{ id: docSnap.id, category: data.category || '', keyword: data.keyword, message: data.message }],
           overlay: null,
         };
 
@@ -81,6 +89,7 @@ export default function Home() {
       });
 
       setMarkers(loadedMarkers);
+      setCategories(Array.from(allCategories).sort());
     }
   }, []);
 
@@ -131,28 +140,46 @@ export default function Home() {
   useEffect(() => {
     if (!map) return;
     markers.forEach((entry) => {
-      const memosToShow = searchKeyword
-        ? entry.memos.filter((m) => m.keyword.includes(searchKeyword))
-        : entry.memos;
+      const isCategoryMatch = selectedCategory === "전체" || 
+                                entry.memos.some(m => m.category === selectedCategory);
+      
+      const isKeywordMatch = !searchKeyword || 
+                                entry.memos.some(m => m.keyword.includes(searchKeyword));
 
-      if (memosToShow.length > 0) {
-        entry.marker.setMap(map);
-        renderOverlay(entry, memosToShow);
-      } else {
-        entry.marker.setMap(null);
-        if (entry.overlay) entry.overlay.setMap(null);
-      }
-    });
-  }, [markers, searchKeyword, map]);
+      const memosToShow = entry.memos.filter((m) => {
+          const categoryMatch = selectedCategory === "전체" || m.category === selectedCategory;
+          const keywordMatch = !searchKeyword || m.keyword.includes(searchKeyword);
+          return categoryMatch && keywordMatch;
+      });
+
+      if (memosToShow.length > 0) {
+        entry.marker.setMap(map);
+        renderOverlay(entry, memosToShow);
+      } else {
+        entry.marker.setMap(null);
+        if (entry.overlay) entry.overlay.setMap(null);
+      }
+    });
+  }, [markers, searchKeyword, selectedCategory, map]);
 
   const handleSearch = () => setSearchKeyword(searchKeyword.trim());
-  const handleShowAll = () => setSearchKeyword("");
-
+  const handleShowAll = () => {
+    setSearchKeyword("");
+    setSearchKeywordInput("");
+setSelectedCategory("전체"); // 👈 카테고리 기능 추가 시 함께 추가
+  };
   return (
     <div style={{ padding: 12 }}>
       <h2 style={{ textAlign: "center", marginTop: 8 }}>WASEE 내 주변 할인 정보</h2>
 
       <div style={{ textAlign: "center", marginTop: 12 }}>
+
+  <div style={{ 
+    display: 'flex', 
+    justifyContent: 'center', 
+    gap: 8, 
+    marginBottom: isMobile ? 8 : 0 // 모바일 여백 유지
+  }}>
   <input
     type="text"
     placeholder="검색 키워드"
@@ -160,12 +187,30 @@ export default function Home() {
     onChange={(e) => setSearchKeyword(e.target.value)}
     style={{
       padding: 8,
-      width: 220,
+      width: 160,
       marginBottom: isMobile ? 8 : 0, // 모바일이면 input 아래 공간
       borderRadius: 6,
       border: "1px solid #ccc",
     }}
   />
+  <select // 👈 드롭다운 추가
+      value={selectedCategory}
+      onChange={(e) => setSelectedCategory(e.target.value)}
+      style={{
+        padding: 8,
+        width: 100, // 👈 너비 조정
+        borderRadius: 6,
+        border: "1px solid #ccc",
+        height: '40px', // 버튼 높이와 맞춤
+      }}
+    >
+      {categories.map((cat) => (
+        <option key={cat} value={cat}>
+          {cat}
+        </option>
+      ))}
+    </select>
+  </div>
   <div
     style={{
       display: "flex",

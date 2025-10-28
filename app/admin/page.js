@@ -8,7 +8,7 @@ import React, { useEffect, useState, useRef } from "react";
 export default function Home() {
   const [map, setMap] = useState(null);
   const [selectedPosition, setSelectedPosition] = useState(null);
-  const [input, setInput] = useState({ keyword: "", message: "" });
+  const [input, setInput] = useState({ category: "", keyword: "", message: "" });
   const [markers, setMarkers] = useState([]); // { id, marker, memos: [], overlay }
   const [searchKeyword, setSearchKeyword] = useState("");
   const mapRef = useRef(null);
@@ -70,7 +70,7 @@ export default function Home() {
         const entry = {
           id: `${data.lat}-${data.lng}`,
           marker,
-          memos: [{ id: docSnap.id, keyword: data.keyword, message: data.message }],
+          memos: [{ id: docSnap.id, category: data.category || '', keyword: data.keyword, message: data.message }],
           overlay: null,
         };
 
@@ -111,7 +111,11 @@ export default function Home() {
 
       const textDiv = document.createElement("div");
       textDiv.style.wordBreak = "break-word";
-      textDiv.innerHTML = `<strong>${escapeHtml(m.keyword)}</strong><div>${escapeHtml(m.message)}</div>`;
+      textDiv.innerHTML = `
+        ${m.category ? `[${escapeHtml(m.category)}] ` : ''} 
+        <strong>${escapeHtml(m.keyword)}</strong>
+        <div>${escapeHtml(m.message)}</div>
+      `;
 
       const delBtn = document.createElement("button");
       delBtn.textContent = "✖";
@@ -183,6 +187,7 @@ export default function Home() {
     const posKey = `${selectedPosition.getLat()}-${selectedPosition.getLng()}`;
     const newMemo = {
       id: genMemoId(),
+      category: input.category.trim(),
       keyword: input.keyword.trim(),
       message: input.message.trim(),
       lat: selectedPosition.getLat(),
@@ -248,24 +253,31 @@ export default function Home() {
       <div id="map" style={{ width: "100%", height: 520, marginTop: 12, borderRadius: 8 }} />
 
       <div style={{ display: "flex", justifyContent: "center", gap: 8, marginTop: 12 }}>
-        <input
-          type="text"
-          placeholder="키워드"
-          value={input.keyword}
-          onChange={(e) => setInput({ ...input, keyword: e.target.value })}
-          style={{ padding: 8, width: 140, borderRadius: 6, border: "1px solid #ccc" }}
-        />
-        <input
-          type="text"
-          placeholder="내용"
-          value={input.message}
-          onChange={(e) => setInput({ ...input, message: e.target.value })}
-          style={{ padding: 8, width: 260, borderRadius: 6, border: "1px solid #ccc" }}
-        />
-        <button onClick={handleAddMarker} style={{ padding: "8px 14px", background: "#007aff", color: "white", border: "none", borderRadius: 6 }}>
-          입력
-        </button>
-      </div>
+        <input
+          type="text"
+          placeholder="분류 (예: 학원)" // 👈 분류 입력창 추가
+          value={input.category}
+          onChange={(e) => setInput({ ...input, category: e.target.value })}
+          style={{ padding: 8, width: 100, borderRadius: 6, border: "1px solid #ccc" }} // 👈 크기 조정
+        />
+        <input
+          type="text"
+          placeholder="키워드"
+          value={input.keyword}
+          onChange={(e) => setInput({ ...input, keyword: e.target.value })}
+          style={{ padding: 8, width: 100, borderRadius: 6, border: "1px solid #ccc" }} // 👈 크기 조정
+        />
+        <input
+          type="text"
+          placeholder="내용"
+          value={input.message}
+          onChange={(e) => setInput({ ...input, message: e.target.value })}
+          style={{ padding: 8, width: 220, borderRadius: 6, border: "1px solid #ccc" }} // 👈 크기 조정
+        />
+        <button onClick={handleAddMarker} style={{ padding: "8px 14px", background: "#007aff", color: "white", border: "none", borderRadius: 6 }}>
+          입력
+        </button>
+      </div>
     </div>
   );
 }
