@@ -82,11 +82,11 @@ export default function Home() {
         const toggleBtn = document.createElement("button");
         
         if (!isFullList) {
-            toggleBtn.textContent = `총 ${targetMemos.length}개의 메모 모두 보기...`;
+            toggleBtn.textContent = `총 ${targetMemos.length}개의 행사 모두 보기...`;
             // 전체 보기 버튼 클릭 시 isFullList = true 로 재호출
             toggleBtn.onclick = () => renderOverlay(markerEntry, filteredMemos, true);
         } else {
-            toggleBtn.textContent = `첫 메모만 보기`;
+            toggleBtn.textContent = `첫 행사만 보기`;
             // 첫 메모 보기 버튼 클릭 시 isFullList = false 로 재호출
             toggleBtn.onclick = () => renderOverlay(markerEntry, filteredMemos, false);
         }
