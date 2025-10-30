@@ -289,8 +289,15 @@ export default function Home() {
         border: "1px solid #ccc",
         height: '40px',
         // 💡 수정 1: 텍스트 정중앙 정렬 및 흐릿한 색상 적용
-        textAlign: 'left', 
+        textAlign: 'center', 
         color: '#000', 
+        textAlign: 'center',       // 선택값 가운데 정렬
+      textAlignLast: 'center',   // 마지막 옵션 가운데 정렬 (크롬/IE 대응)
+      appearance: 'none',        // 브라우저 기본 드롭다운 스타일 제거
+      WebkitAppearance: 'none',  // 사파리 대응
+      MozAppearance: 'none',
+      
+       
       }}
     >
       {categories.map((cat) => (
