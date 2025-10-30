@@ -289,8 +289,8 @@ export default function Home() {
         border: "1px solid #ccc",
         height: '40px',
         // 💡 수정 1: 텍스트 정중앙 정렬 및 흐릿한 색상 적용
-        textAlign: 'center', 
-        color: selectedCategory === '전체' ? '#888' : 'inherit', 
+        textAlign: 'left', 
+        color: '#000', 
       }}
     >
       {categories.map((cat) => (
