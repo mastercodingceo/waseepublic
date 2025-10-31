@@ -1,9 +1,10 @@
 "use client";
-
+import { useEffect, useState, useRef, useCallback } from "react";
 import { collection, doc, setDoc, deleteDoc, getDocs } from "firebase/firestore";
 import { db } from "../../firebase";
+import { useRouter } from "next/navigation";
+//import React, { useEffect, useState, useRef, useCallback } from "react";
 
-import React, { useEffect, useState, useRef, useCallback } from "react";
 
 export default function Home() {
   const [map, setMap] = useState(null);
@@ -13,20 +14,11 @@ export default function Home() {
   const [markers, setMarkers] = useState([]); // { id, marker, memos: [], overlay, clickHandler } 
   const [searchKeyword, setSearchKeyword] = useState("");
   const mapRef = useRef(null);
+ const router = useRouter(); // useRouter 훅 호출
 
-  const genMemoId = () =>
-    Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  const [isChecked, setIsChecked] = useState(false);
 
-  const escapeHtml = (s) =>
-    String(s ?? "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("'", "&#39;");
-  
-  // 💡 수정: renderOverlay를 useCallback으로 감싸 의존성 명확화 및 안정화
-  const renderOverlay = useCallback((markerEntry, filteredMemos = null) => {
+  const renderOverlay = useCallback((markerEntry, filteredMemos = null) => {
     if (!map) return;
 
     if (markerEntry.overlay) {
@@ -235,7 +227,38 @@ export default function Home() {
     });
     // 💡 의존성에 renderOverlay 추가
   }, [markers, searchKeyword, map, renderOverlay]);
+// app/admin/page.js (handleAddMarker 등의 함수와 같은 위치에 추가)
 
+  useEffect(() => {
+    const isLoggedIn = sessionStorage.getItem("adminLoggedIn");
+    if (!isLoggedIn) {
+      router.push("/admin/login"); // 로그인 안 되어 있으면 로그인 페이지로 이동
+    } else {
+      setIsChecked(true); // 로그인 확인 완료
+    }
+  }, [router]);
+
+  if (!isChecked) return null;
+  const genMemoId = () =>
+    Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+
+  const escapeHtml = (s) =>
+    String(s ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#39;");
+  
+  // 💡 수정: renderOverlay를 useCallback으로 감싸 의존성 명확화 및 안정화
+  
+
+  const handleLogout = () => {
+    // 세션 스토리지에서 로그인 상태 제거
+    sessionStorage.removeItem("adminLoggedIn");
+    // 로그인 페이지로 리디렉션
+    router.push("/admin/login");
+  };
 
   // 💡 수정: 새 마커 추가 시 클릭 리스너 등록 로직 제거 및 clickHandler 초기화
   const handleAddMarker = async () => {
@@ -291,7 +314,21 @@ export default function Home() {
   return (
     <div style={{ padding: 12 }}>
       <h2 style={{ textAlign: "center", marginTop: 8 }}>내 위치 주변 지도 (CustomOverlay)</h2>
-
+      <div style={{ textAlign: "right", paddingRight: 12 }}>
+        <button 
+          onClick={handleLogout} 
+          style={{ 
+            padding: "6px 10px", 
+            background: "#dc3545", 
+            color: "white", 
+            border: "none", 
+            borderRadius: 6, 
+            cursor: 'pointer' 
+          }}
+        >
+          로그아웃
+        </button>
+      </div>
       <div style={{ textAlign: "center", marginTop: 12 }}>
         <input
           type="text"
