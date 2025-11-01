@@ -45,32 +45,41 @@ export default function Home() {
 
     const container = document.createElement("div");
     // 💡 수정: 오버레이 폭/너비 3분의 2로 축소 (220px -> 150px)
-    container.style.minWidth = "150px"; 
+    container.style.minWidth = "80px"; 
     container.style.background = "white";
-    container.style.border = "1px solid #ddd";
-    container.style.borderRadius = "8px";
-    container.style.padding = "8px";
-    container.style.boxShadow = "0 6px 18px rgba(0,0,0,0.12)";
-    container.style.fontSize = "13px";
+    container.style.border = "1px solid #eee";
+    container.style.borderRadius = "5px";
+    container.style.padding = "3px";
+    container.style.boxShadow = "0 4px 12px rgba(0,0,0,0.1)";
+    container.style.fontSize = "11px";
 
-    memosToDisplay.forEach((m) => {
+    memosToDisplay.forEach((m,index) => {
       const memoDiv = document.createElement("div");
       memoDiv.style.display = "flex";
       memoDiv.style.alignItems = "center";
       memoDiv.style.justifyContent = "space-between";
-      memoDiv.style.marginBottom = "6px";
+      memoDiv.style.paddingBottom = "4px";
       
+if (isFullList && index < memosToDisplay.length - 1) {
+        memoDiv.style.borderBottom = "1px solid #f0f0f0";
+        memoDiv.style.marginBottom = "4px"; // 구분선 아래 여백
+      }
+
       const textDiv = document.createElement("div");
       textDiv.style.wordBreak = "break-word";
       // 💡 수정: 내용이 너무 길어지지 않게 최대 높이 제한 (스크롤) 추가
-      textDiv.style.maxHeight = isFullList ? '100px' : '50px'; 
+      textDiv.style.maxHeight = isFullList ? '150px' : '50px'; 
       textDiv.style.overflowY = isFullList && targetMemos.length > 3 ? 'auto' : 'visible'; // 여러 개일 때 스크롤
 
       
       textDiv.innerHTML = `
-        ${m.category ? `[${escapeHtml(m.category)}] ` : ''} 
-        <strong>${escapeHtml(m.keyword)}</strong>
-        <div>${escapeHtml(m.message)}</div>
+        <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px;"> 
+          ${m.category 
+            ? `<span style="color: #888; margin-right: 2px;">[${escapeHtml(m.category)}]</span> ` 
+            : ''} 
+          <strong style="font-weight: 600; color: #333;">${escapeHtml(m.keyword)}</strong>
+          <span style="color: #777; margin-left: 4px;">${escapeHtml(m.message)}</span>
+        </div>
       `;
 
       memoDiv.appendChild(textDiv);
@@ -95,14 +104,16 @@ export default function Home() {
         toggleBtn.style.cssText = `
             display: block;
             width: 100%;
-            margin-top: 6px;
-            padding: 4px 6px;
-            background: #f0f0f0;
+            margin-top: 3px;
+            padding: 4px 4px;
+            background: transparent; // 🎨 배경 투명
+            color: #007aff;         // 🎨 텍스트 파란색
             border: none;
             border-radius: 4px;
             cursor: pointer;
-            font-size: 12px;
-            text-align: center;
+            font-size: 10px;
+            text-align: right;     // 🎨 텍스트 오른쪽 정렬
+            font-weight: 500;      // 🎨 폰트 두께 조정
         `;
         
         container.appendChild(toggleBtn);
@@ -276,8 +287,11 @@ export default function Home() {
       width: 160,
       marginBottom: isMobile ? 8 : 0, 
       borderRadius: 6,
-      border: "1px solid #ccc",
+      border: "1px solid #ddd",
+      transition: 'border-color 0.2s',    
     }}
+onFocus={(e) => e.target.style.borderColor = '#007aff'} 
+    onBlur={(e) => e.target.style.borderColor = '#ddd'}
   />
   <select 
       value={selectedCategory}
@@ -286,12 +300,12 @@ export default function Home() {
         padding: 8,
         width: 100,
         borderRadius: 6,
-        border: "1px solid #ccc",
+        border: "1px solid #ddd",
         height: '40px',
         // 💡 수정 1: 텍스트 정중앙 정렬 및 흐릿한 색상 적용
         textAlign: 'center', 
         color: '#000', 
-        textAlign: 'center',       // 선택값 가운데 정렬
+        //textAlign: 'center',       // 선택값 가운데 정렬
       textAlignLast: 'center',   // 마지막 옵션 가운데 정렬 (크롬/IE 대응)
       appearance: 'none',        // 브라우저 기본 드롭다운 스타일 제거
       WebkitAppearance: 'none',  // 사파리 대응
@@ -323,6 +337,8 @@ export default function Home() {
         color: "white",
         border: "none",
         borderRadius: 6,
+        cursor: 'pointer', // 🎨 커서 추가
+        boxShadow: '0 2px 4px rgba(0, 122, 255, 0.2)', // 🎨 그림자 추가
       }}
     >
       검색
@@ -335,6 +351,8 @@ export default function Home() {
         color: "white",
         border: "none",
         borderRadius: 6,
+        cursor: 'pointer', // 🎨 커서 추가
+        boxShadow: '0 2px 4px rgba(40, 167, 69, 0.2)', // 🎨 그림자 추가
       }}
     >
       전체
