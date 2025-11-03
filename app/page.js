@@ -286,23 +286,21 @@ clickable: true
         window.kakao.maps.event.addListener(entry.marker, "click", entry.clickHandler);
         
         // 3. 초기 노출/갱신 로직 제거 및 필터링 시 오버레이 닫기 로직 유지
-        if (isInitialLoad.current) {
-            // (1) 초기 로드 시: 무조건 오버레이를 숨깁니다.
-            if (entry.overlay) { 
+        const keywordIsPresent = searchKeyword.trim() !== "";
+        const isShowAllState = searchKeyword === "" && selectedCategory === "전체";
+        
+        // (1) 키워드 검색 시 (keywordIsPresent)
+        // (2) "전체" 버튼 클릭 시 (isShowAllState && !isInitialLoad.current)
+        const shouldShowOverlay = keywordIsPresent || (isShowAllState && !isInitialLoad.current);
+
+        if (shouldShowOverlay) {
+            // 1. 키워드 검색 시 또는 2. "전체" 버튼 클릭 시 -> 오버레이 표시
+            renderOverlay(entry, memosToShow, false);
+        } else {
+            // 그 외의 모든 경우 (초기 로드 / 카테고리만 필터링) -> 오버레이 숨김
+            if (entry.overlay) {
                 entry.overlay.setMap(null);
                 entry.overlay = null;
-            }
-        } else {
-            // (2) 초기 로드 이후:
-            if (searchKeyword === "" && selectedCategory === "전체") {
-                // (2-a) "전체" 상태 (필터링 -> 전체로 변경 시) 오버레이를 표시합니다.
-                renderOverlay(entry, memosToShow, false);
-            } else {
-                // (2-b) 필터링 상태 시 오버레이를 숨깁니다.
-                if (entry.overlay) { 
-                    entry.overlay.setMap(null);
-                    entry.overlay = null;
-                }
             }
         }
 
