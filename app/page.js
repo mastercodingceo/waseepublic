@@ -45,6 +45,7 @@ export default function Home() {
 
     const container = document.createElement("div");
     // 💡 수정: 오버레이 폭/너비 3분의 2로 축소 (220px -> 150px)
+
     container.style.minWidth = "80px"; 
     container.style.background = "white";
     container.style.border = "1px solid #eee";
@@ -93,11 +94,17 @@ if (isFullList && index < memosToDisplay.length - 1) {
         if (!isFullList) {
             toggleBtn.textContent = `총 ${targetMemos.length}개의 행사 모두 보기...`;
             // 전체 보기 버튼 클릭 시 isFullList = true 로 재호출
-            toggleBtn.onclick = () => renderOverlay(markerEntry, filteredMemos, true);
+            toggleBtn.onclick = (e) => { 
+              
+                renderOverlay(markerEntry, filteredMemos, true);
+            };
         } else {
             toggleBtn.textContent = `첫 행사만 보기`;
             // 첫 메모 보기 버튼 클릭 시 isFullList = false 로 재호출
-            toggleBtn.onclick = () => renderOverlay(markerEntry, filteredMemos, false);
+            toggleBtn.onclick = (e) => {
+                
+                renderOverlay(markerEntry, filteredMemos, false);
+            };
         }
 
         // 버튼 스타일 적용
@@ -123,6 +130,7 @@ if (isFullList && index < memosToDisplay.length - 1) {
       content: container,
       position: markerEntry.marker.getPosition(),
       yAnchor: 1.1,
+clickable: true
     });
     overlay.setMap(map);
     markerEntry.overlay = overlay;
@@ -166,9 +174,7 @@ if (isFullList && index < memosToDisplay.length - 1) {
       mapRef.current = mapObj;
 
       // 클릭 위치 선택
-      window.kakao.maps.event.addListener(mapObj, "click", (mouseEvent) => {
-        setSelectedPosition(mouseEvent.latLng);
-      });
+      
 
       const snapshot = await getDocs(collection(db, "memos"));
       const memosByPos = {}; 
@@ -212,9 +218,43 @@ if (isFullList && index < memosToDisplay.length - 1) {
   // 💡 수정: 필터링, 마커 클릭 리스너 등록, 그리고 초기 오버레이 노출을 처리하는 useEffect
   useEffect(() => {
     if (!map || markers.length === 0) return;
+    
+    // ==============================================
+    // 💡 수정된 부분: 지도 클릭 리스너를 이 곳으로 이동 및 재등록
+    // ==============================================
+    
+    // 1. 기존 리스너 제거 (중복 등록 방지)
+    if (mapRef.current.mapClickListener) {
+        window.kakao.maps.event.removeListener(map, 'click', mapRef.current.mapClickListener);
+    }
 
+    // 2. 새로운 리스너 등록: 지도 클릭 시 모든 열린 오버레이 닫기 로직 포함
+    const mapClickListener = window.kakao.maps.event.addListener(map, "click", (mouseEvent) => {
+      setSelectedPosition(mouseEvent.latLng); // 기존 기능 (선택 위치 설정) 유지
+
+      markers.forEach(entry => { // ⚠️ 이제 최신 markers 상태를 참조합니다.
+          if (entry.overlay) {
+              entry.overlay.setMap(null);
+              entry.overlay = null;
+          }
+      });
+    });
+    mapRef.current.mapClickListener = mapClickListener; // 새로 등록된 리스너를 useRef에 저장
+
+    // ==============================================
+    
+    
     // 오버레이 열기/닫기 헬퍼 함수
     const toggleOverlay = (entry, memosToShow) => {
+      // 💡 핵심 추가: 다른 열려있는 오버레이를 모두 닫는 로직 (이전에 수정 완료된 toggleOverlay 코드)
+      markers.forEach(m => {
+          // 현재 클릭된 마커의 오버레이가 아니고, 오버레이가 열려 있다면 닫습니다.
+          if (m.id !== entry.id && m.overlay) {
+              m.overlay.setMap(null);
+              m.overlay = null;
+          }
+      });
+      
       if (entry.overlay) {
         entry.overlay.setMap(null);
         entry.overlay = null;
@@ -244,20 +284,27 @@ if (isFullList && index < memosToDisplay.length - 1) {
         entry.clickHandler = () => toggleOverlay(entry, memosToShow);
         window.kakao.maps.event.addListener(entry.marker, "click", entry.clickHandler);
         
-        // 3. 💡 초기 노출 로직: 오버레이가 없으면 즉시 렌더링 (첫 메모만 보이게)
-        if (!entry.overlay || searchKeyword || selectedCategory !== "전체") {
-            // 검색/필터링 조건 변경 시에는 항상 갱신
-            renderOverlay(entry, memosToShow, false); 
-        } else if (entry.overlay) {
-            // 필터링이 변경되지 않은 상태에서 오버레이가 있다면 갱신 (예: 삭제 후)
-            renderOverlay(entry, memosToShow, entry.overlay.getContent().innerHTML.includes('첫 메모만 보기'));
-        }
+        // 3. 초기 노출/갱신 로직 제거 및 필터링 시 오버레이 닫기 로직 유지
+        if (entry.overlay) { 
+            entry.overlay.setMap(null);
+            entry.overlay = null;
+        }
+
 
       } else {
         entry.marker.setMap(null);
         if (entry.overlay) entry.overlay.setMap(null);
       }
     });
+    
+    // 3. 클린업 함수: 언마운트 시 리스너 제거
+    return () => {
+        if (mapRef.current.mapClickListener) {
+            window.kakao.maps.event.removeListener(map, 'click', mapRef.current.mapClickListener);
+            mapRef.current.mapClickListener = null;
+        }
+    };
+    
   }, [markers, searchKeyword, selectedCategory, map, renderOverlay]);
 
   const handleSearch = () => setSearchKeyword(searchKeyword.trim());
@@ -365,7 +412,7 @@ onFocus={(e) => e.target.style.borderColor = '#007aff'}
         id="map"
         style={{
           width: "100%",
-          height: 520,
+          height: isMobile ? 'calc(100vh - 200px)' : 520,
           marginTop: 12,
           borderRadius: 8,
         }}
