@@ -17,6 +17,7 @@ export default function Home() {
   const [categories, setCategories] = useState(["전체"]);
   const mapRef = useRef(null);
   const [isMobile, setIsMobile] = useState(false);
+const isInitialLoad = useRef(true);
 
   const escapeHtml = (s) =>
     String(s ?? "")
@@ -285,17 +286,37 @@ clickable: true
         window.kakao.maps.event.addListener(entry.marker, "click", entry.clickHandler);
         
         // 3. 초기 노출/갱신 로직 제거 및 필터링 시 오버레이 닫기 로직 유지
-        if (entry.overlay) { 
-            entry.overlay.setMap(null);
-            entry.overlay = null;
+        if (searchKeyword === "" && selectedCategory === "전체") {
+            // "전체" 상태일 때 (초기 로드 또는 "전체" 버튼 클릭)
+            if (isInitialLoad.current) {
+                // (1) 초기 로드 시: 오버레이를 숨깁니다.
+                if (entry.overlay) { 
+                    entry.overlay.setMap(null);
+                    entry.overlay = null;
+                }
+            } else {
+                // (2) "전체" 버튼 클릭 시: 오버레이를 표시합니다.
+                renderOverlay(entry, memosToShow, false);
+            }
+        } else {
+            // "전체" 상태가 아닐 때 (필터링 시): 오버레이를 숨깁니다.
+            if (entry.overlay) { 
+                entry.overlay.setMap(null);
+                entry.overlay = null;
+            }
         }
 
-
+// ... (markers.forEach 루프의 끝부분) ...
       } else {
         entry.marker.setMap(null);
         if (entry.overlay) entry.overlay.setMap(null);
       }
-    });
+    }); // markers.forEach 루프의 닫는 괄호
+    
+    // 💡 [수정] useEffect가 처음 실행된 후, isInitialLoad를 false로 설정합니다.
+    if (isInitialLoad.current) {
+        isInitialLoad.current = false;
+    }
     
     // 3. 클린업 함수: 언마운트 시 리스너 제거
     return () => {
