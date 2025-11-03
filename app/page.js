@@ -286,23 +286,23 @@ clickable: true
         window.kakao.maps.event.addListener(entry.marker, "click", entry.clickHandler);
         
         // 3. 초기 노출/갱신 로직 제거 및 필터링 시 오버레이 닫기 로직 유지
-        if (searchKeyword === "" && selectedCategory === "전체") {
-            // "전체" 상태일 때 (초기 로드 또는 "전체" 버튼 클릭)
-            if (isInitialLoad.current) {
-                // (1) 초기 로드 시: 오버레이를 숨깁니다.
+        if (isInitialLoad.current) {
+            // (1) 초기 로드 시: 무조건 오버레이를 숨깁니다.
+            if (entry.overlay) { 
+                entry.overlay.setMap(null);
+                entry.overlay = null;
+            }
+        } else {
+            // (2) 초기 로드 이후:
+            if (searchKeyword === "" && selectedCategory === "전체") {
+                // (2-a) "전체" 상태 (필터링 -> 전체로 변경 시) 오버레이를 표시합니다.
+                renderOverlay(entry, memosToShow, false);
+            } else {
+                // (2-b) 필터링 상태 시 오버레이를 숨깁니다.
                 if (entry.overlay) { 
                     entry.overlay.setMap(null);
                     entry.overlay = null;
                 }
-            } else {
-                // (2) "전체" 버튼 클릭 시: 오버레이를 표시합니다.
-                renderOverlay(entry, memosToShow, false);
-            }
-        } else {
-            // "전체" 상태가 아닐 때 (필터링 시): 오버레이를 숨깁니다.
-            if (entry.overlay) { 
-                entry.overlay.setMap(null);
-                entry.overlay = null;
             }
         }
 
@@ -330,8 +330,22 @@ clickable: true
 
   const handleSearch = () => setSearchKeyword(searchKeyword.trim());
   const handleShowAll = () => {
+    // 💡 [수정] "전체" 버튼이 클릭되었으므로, 더 이상 초기 로드가 아님을 명시합니다.
+    isInitialLoad.current = false; 
+
+    // 💡 [수정] 상태가 이미 "전체"인지 확인합니다.
+    const alreadyShowingAll = searchKeyword === "" && selectedCategory === "전체";
     setSearchKeyword("");
-    setSelectedCategory("전체"); 
+    setSelectedCategory("전체");
+if (alreadyShowingAll) {
+        markers.forEach(entry => {
+            // 필터링이 필요 없는 전체 메모를 대상으로 합니다.
+            const memosToShow = entry.memos; 
+            if (memosToShow.length > 0) {
+                renderOverlay(entry, memosToShow, false);
+            }
+        });
+    } 
   };
   return (
     <div style={{ padding: 12 }}>
