@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 export default function Home() {
   const [map, setMap] = useState(null);
   const [selectedPosition, setSelectedPosition] = useState(null);
-  const [input, setInput] = useState({ category: "", keyword: "", message: "" });
+  const [input, setInput] = useState({ category: "", keyword: "", message: "", startDate: '', endDate: '' });
   // 💡 수정: clickHandler 속성 추가
   const [markers, setMarkers] = useState([]); // { id, marker, memos: [], overlay, clickHandler } 
   const [searchKeyword, setSearchKeyword] = useState("");
@@ -55,6 +55,11 @@ export default function Home() {
         ${m.category ? `[${escapeHtml(m.category)}] ` : ''} 
         <strong>${escapeHtml(m.keyword)}</strong>
         <div>${escapeHtml(m.message)}</div>
+                <div style="font-size: 11px; color: #888; margin-top: 4px;">
+          ${m.startDate && m.endDate 
+            ? `기간: ${m.startDate.replace(/-/g, '.')} ~ ${m.endDate.replace(/-/g, '.')}`
+            : `<span style="color: #dc3545;">기간 미입력</span>`}
+        </div>
       `;
 
       const delBtn = document.createElement("button");
@@ -161,7 +166,14 @@ export default function Home() {
         const data = docSnap.data();
         const posKey = `${data.lat}-${data.lng}`; // 위치 키 생성
         
-        const newMemo = { id: docSnap.id, category: data.category || '', keyword: data.keyword, message: data.message };
+        const newMemo = { 
+  id: docSnap.id, 
+  category: data.category || '', 
+  keyword: data.keyword, 
+  message: data.message,
+startDate: data.startDate || '',
+            endDate: data.endDate || '' 
+};
 
         if (memosByPos[posKey]) {
             memosByPos[posKey].memos.push(newMemo);
@@ -265,6 +277,12 @@ export default function Home() {
     if (!selectedPosition) return alert("지도에서 위치를 먼저 선택하세요");
     if (!input.keyword.trim() || !input.message.trim())
       return alert("키워드와 내용을 모두 입력하세요");
+if (!input.startDate || !input.endDate) {
+      return alert("행사 시작일과 종료일을 모두 입력하세요.");
+  }
+  if (new Date(input.startDate) > new Date(input.endDate)) {
+      return alert("행사 시작일은 종료일보다 빨라야 합니다.");
+  }
 
     const posKey = `${selectedPosition.getLat()}-${selectedPosition.getLng()}`;
     const newMemo = {
@@ -274,6 +292,9 @@ export default function Home() {
       message: input.message.trim(),
       lat: selectedPosition.getLat(),
       lng: selectedPosition.getLng(),
+
+    startDate: input.startDate, 
+    endDate: input.endDate,
       createdAt: new Date(),
     };
 
@@ -348,6 +369,20 @@ export default function Home() {
       <div id="map" style={{ width: "100%", height: 520, marginTop: 12, borderRadius: 8 }} />
 
       <div style={{ display: "flex", justifyContent: "center", gap: 8, marginTop: 12 }}>
+<input
+    type="date" // 💡 날짜 입력 타입
+    value={input.startDate}
+    onChange={(e) => setInput({ ...input, startDate: e.target.value })}
+    style={{ padding: 8, width: 140, borderRadius: 6, border: "1px solid #ccc" }} 
+    title="행사 시작일" // 마우스 오버 툴팁 추가
+/>
+<input
+    type="date" // 💡 날짜 입력 타입
+    value={input.endDate}
+    onChange={(e) => setInput({ ...input, endDate: e.target.value })}
+    style={{ padding: 8, width: 140, borderRadius: 6, border: "1px solid #ccc" }} 
+    title="행사 종료일" // 마우스 오버 툴팁 추가
+/>
         <input
           type="text"
           placeholder="분류 (예: 학원)" 
