@@ -18,6 +18,15 @@ export default function Home() {
   const [isMobile, setIsMobile] = useState(false);
   const isInitialLoad = useRef(true);
 
+  // 💡 [추가] 내 주변 검색을 위한 상태
+  const [currentLocation, setCurrentLocation] = useState(null); // {lat, lng}
+  const [radius, setRadius] = useState(1); // 반경 (km)
+  const [isRadiusSearch, setIsRadiusSearch] = useState(false);
+
+  // 💡 [추가] 찜한 메모 ID를 저장할 상태 (Local Storage 기반)
+  const [likedMemos, setLikedMemos] = useState(new Set()); 
+  const [showOnlyLiked, setShowOnlyLiked] = useState(false); 
+
   const escapeHtml = (s) =>
   	String(s ?? "")
   	  .replaceAll("&", "&amp;")
@@ -25,6 +34,36 @@ export default function Home() {
   	  .replaceAll(">", "&gt;")
   	  .replaceAll('"', "&quot;")
   	  .replaceAll("'", "&#39;");
+
+  // 💡 [추가] 두 지점 간 거리를 계산하는 Haversine 공식 (거리 계산을 위해 필요)
+  const getDistance = (lat1, lng1, lat2, lng2) => {
+    const R = 6371; // 지구의 반지름 (km)
+    const toRad = (x) => (x * Math.PI) / 180;
+
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+      Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    const distance = R * c; // 거리 (km)
+    return distance;
+  };
+
+  // 💡 [추가] 찜하기 토글 함수 정의 (useCallback으로 최적화)
+  const toggleLike = useCallback((memoId) => {
+    setLikedMemos(prevLikes => {
+      const newLikes = new Set(prevLikes);
+      if (newLikes.has(memoId)) {
+        newLikes.delete(memoId);
+      } else {
+        newLikes.add(memoId);
+      }
+      return newLikes;
+    });
+  }, []);
+
 
   const renderOverlay = useCallback((markerEntry, filteredMemos = null, isFullList = false) => {
   	if (!map) return;
@@ -40,8 +79,6 @@ export default function Home() {
   	if (memosToDisplay.length === 0) return;
 
   	const container = document.createElement("div");
-  	// 💡 [수정 1] minWidth 제거 (텍스트가 짧으면 박스도 좁아지도록)
-  	// container.style.minWidth = "180px"; 
   	container.style.maxWidth = "220px";
   	container.style.background = "white";
   	container.style.border = "1px solid #eee";
@@ -56,6 +93,7 @@ export default function Home() {
   	memosToDisplay.forEach((m, index) => {
   	  const memoDiv = document.createElement("div");
   	  memoDiv.style.padding = "0";
+  	  memoDiv.style.position = 'relative'; // 하트 버튼을 위해 추가
 
   	  if (isFullList && index < memosToDisplay.length - 1) {
   	 	memoDiv.style.borderBottom = "1px solid #f0f0f0";
@@ -65,7 +103,6 @@ export default function Home() {
 
   	  const textDiv = document.createElement("div");
   	  textDiv.style.wordBreak = "break-word";
-  	  // 💡 [수정 2] 텍스트 중앙 정렬
   	  textDiv.style.textAlign = "center"; 
 
   	  const dateStr = (m.startDate && m.endDate)
@@ -91,6 +128,29 @@ export default function Home() {
   	 	</div>
   	  `;
 
+  	  // 💡 [추가] 찜하기 버튼 컨테이너 및 아이콘
+  	  const isLiked = likedMemos.has(m.id);
+  	  const heartIcon = isLiked ? '❤️' : '🤍'; 
+
+  	  const heartBtn = document.createElement("button");
+  	  heartBtn.textContent = heartIcon;
+  	  heartBtn.style.cssText = `
+  	 	 position: absolute;
+  	 	 top: 5px;
+  	 	 right: 5px;
+  	 	 background: none;
+  	 	 border: none;
+  	 	 cursor: pointer;
+  	 	 font-size: 16px;
+  	 	 z-index: 10;
+  	  `;
+  	  heartBtn.onclick = (e) => {
+  	 	e.stopPropagation(); 
+  	 	toggleLike(m.id);
+  	 	heartBtn.textContent = isLiked ? '🤍' : '❤️'; // 즉시 시각적 업데이트
+  	  };
+  	  memoDiv.appendChild(heartBtn);
+  	  
   	  memoDiv.appendChild(textDiv);
   	  container.appendChild(memoDiv);
   	});
@@ -137,7 +197,27 @@ export default function Home() {
   	});
   	overlay.setMap(map);
   	markerEntry.overlay = overlay;
-  }, [map]);
+  }, [map, likedMemos, toggleLike]); // likedMemos와 toggleLike를 의존성 배열에 추가
+
+  // 💡 [추가] LocalStorage에서 데이터 로드 (초기 1회)
+  useEffect(() => {
+    const storedLikes = localStorage.getItem('wasee_likes');
+    if (storedLikes) {
+      try {
+        const parsedLikes = JSON.parse(storedLikes);
+        setLikedMemos(new Set(parsedLikes));
+      } catch (e) {
+        console.error("Failed to parse liked memos from localStorage", e);
+      }
+    }
+  }, []); 
+
+  // 💡 [추가] likedMemos가 바뀔 때마다 LocalStorage에 저장
+  useEffect(() => {
+    if (likedMemos.size > 0 || localStorage.getItem('wasee_likes')) {
+      localStorage.setItem('wasee_likes', JSON.stringify(Array.from(likedMemos)));
+    }
+  }, [likedMemos]); 
 
   useEffect(() => {
   	if (typeof window === "undefined") return;
@@ -160,9 +240,20 @@ export default function Home() {
 
   	function initAfterSdk() {
   	  window.kakao.maps.load(() => {
+  	 	const defaultLat = 37.5665; // 서울 시청 위도
+  	 	const defaultLng = 126.978; // 서울 시청 경도
+  	 	
+  	 	// 💡 [수정] GPS 가져오기 로직을 비동기적으로 실행하고, 실패하면 기본 위치로 지도를 생성하도록 변경
   	 	navigator.geolocation.getCurrentPosition(
-  	 	 (pos) => createMap(pos.coords.latitude, pos.coords.longitude),
-  	 	 () => createMap(37.5665, 126.978)
+  	 	 (pos) => {
+  	 	  const { latitude, longitude } = pos.coords;
+  	 	  setCurrentLocation({ lat: latitude, lng: longitude }); // 사용자 위치 저장
+  	 	  createMap(latitude, longitude); // 사용자 위치 중심으로 지도 생성
+  	 	 },
+  	 	 () => {
+  	 	  setCurrentLocation(null); 
+  	 	  createMap(defaultLat, defaultLng); // 기본 위치 중심으로 지도 생성
+  	 	 }
   	 	);
   	  });
   	}
@@ -265,10 +356,26 @@ export default function Home() {
   	  const memosToShow = entry.memos.filter((m) => {
   	 	const categoryMatch = selectedCategory === "전체" || m.category === selectedCategory;
   	 	const keywordMatch = !searchKeyword || m.keyword.includes(searchKeyword);
-  	 	return categoryMatch && keywordMatch;
+  	 	// 💡 찜 목록 필터 조건 추가
+  	 	const likedMatch = !showOnlyLiked || likedMemos.has(m.id);
+  	 	
+  	 	return categoryMatch && keywordMatch && likedMatch; // 모든 조건 충족
   	  });
 
-  	  if (memosToShow.length > 0) {
+  	  // 💡 거리 기반 필터링 추가
+  	  let distanceMatch = true; 
+  	  if (isRadiusSearch && currentLocation) {
+  	 	const position = entry.marker.getPosition();
+  	 	const dist = getDistance(
+  	 	 currentLocation.lat,
+  	 	 currentLocation.lng,
+  	 	 position.getLat(),
+  	 	 position.getLng()
+  	 	);
+  	 	distanceMatch = dist <= radius;
+  	  }
+  	  
+  	  if (memosToShow.length > 0 && distanceMatch) { // 필터링된 메모가 있고 AND 거리도 맞을 경우에만 표시
   	 	entry.marker.setMap(map);
 
   	 	if (entry.clickHandler) {
@@ -303,7 +410,7 @@ export default function Home() {
   	  }
   	};
   	
-  }, [markers, searchKeyword, selectedCategory, map, renderOverlay]);
+  }, [markers, searchKeyword, selectedCategory, map, renderOverlay, isRadiusSearch, currentLocation, radius, likedMemos, showOnlyLiked]); // 의존성 배열 업데이트
 
   const handleSearch = () => {
   	isInitialLoad.current = false;
@@ -312,9 +419,12 @@ export default function Home() {
   
   const handleShowAll = () => {
   	isInitialLoad.current = false; 
-  	const alreadyShowingAll = searchKeyword === "" && selectedCategory === "전체";
+  	const alreadyShowingAll = searchKeyword === "" && selectedCategory === "전체" && !isRadiusSearch && !showOnlyLiked;
   	setSearchKeyword("");
   	setSelectedCategory("전체");
+  	setIsRadiusSearch(false);
+  	setShowOnlyLiked(false);
+  	
   	if (alreadyShowingAll) {
   	  markers.forEach(entry => {
   	 	const memosToShow = entry.memos; 
@@ -362,11 +472,11 @@ export default function Home() {
   			width: 100,
   			borderRadius: 6,
   			border: "1px solid #ddd",
-  			height: '40px',
+  			height: '40px', 
   			textAlign: 'center', 
   			color: '#000', 
   			textAlignLast: 'center',
-  			appearance: 'none',
+  			appearance: 'none', 
   			WebkitAppearance: 'none',
   			MozAppearance: 'none',
   		  }}
@@ -378,6 +488,85 @@ export default function Home() {
   		  ))}
   		</select>
   	  </div>
+
+  	  {/* 💡 [추가] 내 주변 검색 UI */}
+  	  {currentLocation && (
+  	     <div style={{ 
+  	       display: 'flex', 
+  	       justifyContent: 'center', 
+  	       gap: 8, 
+  	       marginTop: isMobile ? 8 : 16,
+  	       alignItems: 'center',
+  	     }}>
+  	       <span style={{ fontSize: 13, color: '#555', whiteSpace: 'nowrap' }}>내 주변</span>
+  	       <input
+  	         type="number"
+  	         placeholder="반경(km)"
+  	         value={radius}
+  	         onChange={(e) => setRadius(Math.max(0.5, parseFloat(e.target.value)))}
+  	         style={{
+  	           padding: 8,
+  	           width: 80,
+  	           borderRadius: 6,
+  	           border: "1px solid #ddd",
+  	           textAlign: 'center',
+  	         }}
+  	         min="0.5"
+  	       />
+  	       <span style={{ fontSize: 13, color: '#555' }}>km 이내</span>
+  	       <button
+  	         onClick={() => {
+  	           isInitialLoad.current = false;
+  	           setIsRadiusSearch(true);
+  	         }}
+  	         disabled={!radius || radius <= 0}
+  	         style={{
+  	           padding: "8px 12px",
+  	           background: isRadiusSearch ? "#ffc107" : "#007aff",
+  	           color: isRadiusSearch ? "#333" : "white",
+  	           border: "none",
+  	           borderRadius: 6,
+  	           cursor: 'pointer',
+  	           boxShadow: '0 2px 4px rgba(0, 122, 255, 0.2)',
+  	           fontWeight: isRadiusSearch ? 'bold' : 'normal',
+  	         }}
+  	       >
+  	         {isRadiusSearch ? '주변 검색 중' : '주변 검색 시작'}
+  	       </button>
+  	       {isRadiusSearch && (
+  	         <button
+  	           onClick={() => setIsRadiusSearch(false)}
+  	           style={{
+  	             padding: "8px 12px",
+  	             background: "#dc3545",
+  	             color: "white",
+  	             border: "none",
+  	             borderRadius: 6,
+  	             cursor: 'pointer',
+  	           }}
+  	         >
+  	           해제
+  	         </button>
+  	       )}
+  	     </div>
+  	    )}
+  	    
+  	    {/* 💡 [추가] 찜 목록 필터 UI */}
+  	    <div style={{ marginTop: 12 }}>
+  	     <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+  	       <input
+  	         type="checkbox"
+  	         checked={showOnlyLiked}
+  	         onChange={() => {
+  	           isInitialLoad.current = false;
+  	           setShowOnlyLiked(prev => !prev);
+  	         }}
+  	         style={{ marginRight: 6 }}
+  	       />
+  	       <span style={{ fontSize: 14, color: '#333', fontWeight: 'bold' }}>❤️ 찜한 목록만 보기 ({likedMemos.size}개)</span>
+  	     </label>
+  	    </div>
+
   	  <div
   		style={{
   		  display: "flex",
@@ -413,7 +602,7 @@ export default function Home() {
   			boxShadow: '0 2px 4px rgba(40, 167, 69, 0.2)',
   		  }}
   		>
-  		  전체
+  		  전체 초기화
   		</button>
   	  </div>
   	 </div>
@@ -422,7 +611,7 @@ export default function Home() {
   	  id="map"
   	  style={{
   		width: "100%",
-  		height: isMobile ? 'calc(100vh - 200px)' : 520,
+  		height: isMobile ? 'calc(100vh - 270px)' : 520, // UI 추가로 높이 조정
   		marginTop: 12,
   		borderRadius: 8,
   	  }}
