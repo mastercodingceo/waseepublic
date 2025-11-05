@@ -40,7 +40,8 @@ export default function Home() {
   	if (memosToDisplay.length === 0) return;
 
   	const container = document.createElement("div");
-  	container.style.minWidth = "180px";
+  	// 💡 [수정 1] minWidth 제거 (텍스트가 짧으면 박스도 좁아지도록)
+  	// container.style.minWidth = "180px"; 
   	container.style.maxWidth = "220px";
   	container.style.background = "white";
   	container.style.border = "1px solid #eee";
@@ -64,7 +65,8 @@ export default function Home() {
 
   	  const textDiv = document.createElement("div");
   	  textDiv.style.wordBreak = "break-word";
-  	  textDiv.style.textAlign = "left";
+  	  // 💡 [수정 2] 텍스트 중앙 정렬
+  	  textDiv.style.textAlign = "center"; 
 
   	  const dateStr = (m.startDate && m.endDate)
   	 	? `<div style="font-size: 11px; color: #fa7272; font-weight: 600; margin: 0 0 2px 0;">📅 ${m.startDate.replace(/-/g, '.')} ~ ${m.endDate.replace(/-/g, '.')}</div>`
@@ -283,7 +285,7 @@ export default function Home() {
   	 	 }
   	 	} else {
   	 	 renderOverlay(entry, memosToShow, false);
-}
+  	 	}
   	  } else {
   	 	entry.marker.setMap(null);
   	 	if (entry.overlay) entry.overlay.setMap(null);
@@ -360,11 +362,11 @@ export default function Home() {
   			width: 100,
   			borderRadius: 6,
   			border: "1px solid #ddd",
-  			height: '40px', // 💡 _B 제거
+  			height: '40px',
   			textAlign: 'center', 
   			color: '#000', 
   			textAlignLast: 'center',
-  			appearance: 'none', // 💡 _B 제거
+  			appearance: 'none',
   			WebkitAppearance: 'none',
   			MozAppearance: 'none',
   		  }}
@@ -391,7 +393,7 @@ export default function Home() {
   			padding: "8px 12px",
   			background: "#007aff",
   			color: "white",
-  			border: "none", // 💡 _B 제거
+  			border: "none",
   			borderRadius: 6,
   			cursor: 'pointer',
   			boxShadow: '0 2px 4px rgba(0, 122, 255, 0.2)',
