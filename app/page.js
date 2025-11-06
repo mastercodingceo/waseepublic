@@ -63,6 +63,24 @@ export default function Home() {
       return newLikes;
      });
   }, []);
+  
+  // =======================================================
+  // ⭐ [추가] 내 위치로 지도 중심 이동 함수
+  // =======================================================
+  const goToCurrentLocation = () => {
+    if (map && currentLocation) {
+      const moveLatLon = new window.kakao.maps.LatLng(currentLocation.lat, currentLocation.lng);
+      map.panTo(moveLatLon); // 부드럽게 이동
+      map.setLevel(3); // 적절한 줌 레벨로 설정
+      
+      // 재중심 시, 주변 검색 상태가 아니라면 반경 검색 상태로 변경
+      if (!isRadiusSearch) {
+          setIsRadiusSearch(true);
+      }
+    } else {
+        alert("현재 위치 정보를 가져올 수 없습니다.");
+    }
+  };
 
 
   const renderOverlay = useCallback((markerEntry, filteredMemos = null, isFullList = false) => {
@@ -74,8 +92,6 @@ export default function Home() {
     }
 
     const targetMemos = filteredMemos ?? markerEntry.memos;
-    // 2개 이상일 때만 '모두 보기'가 뜨므로, 1개일 때와 2개 이상일 때 모두 찜 버튼을 보여줘야 함.
-    // isFullList가 true일 때는 전체 목록을 보여주고, false일 때는 첫 번째 메모만 보여줌.
     const memosToDisplay = isFullList ? targetMemos : (targetMemos.length > 0 ? [targetMemos[0]] : []);
 
     if (memosToDisplay.length === 0) return;
@@ -97,7 +113,6 @@ export default function Home() {
       const memoDiv = document.createElement("div");
       memoDiv.style.padding = "0";
       memoDiv.style.position = 'relative'; 
-      // memoDiv의 높이를 확보하기 위해 최소 높이 설정
       memoDiv.style.minHeight = '30px'; 
 
       if (isFullList && index < memosToDisplay.length - 1) {
@@ -107,7 +122,7 @@ export default function Home() {
       }
 
       // ----------------------------------------------------
-      // ⭐ 좋아요 버튼을 각 메모의 우측 상단에 배치 (아이디어 1의 간섭 문제를 피하기 위해)
+      // ⭐ 좋아요 버튼을 각 메모의 우측 상단에 배치
       const isLiked = likedMemos.has(m.id);
       const heartIcon = isLiked ? '❤️' : '🤍'; 
 
@@ -124,7 +139,6 @@ export default function Home() {
           cursor: pointer;
           font-size: 14px; 
           z-index: 10; 
-          /* 🎯 기존 내용과 겹치지 않게 약간 안쪽으로 조정 */
           transform: translateY(1px); 
           line-height: 1;
       `;
@@ -142,7 +156,6 @@ export default function Home() {
       const textDiv = document.createElement("div");
       textDiv.style.wordBreak = "break-word";
       textDiv.style.textAlign = "center"; 
-      // 찜 버튼과 겹치지 않도록 우측에 공간 확보
       textDiv.style.paddingRight = '20px'; 
       
       const dateStr = (m.startDate && m.endDate)
@@ -174,9 +187,6 @@ export default function Home() {
       container.appendChild(memoDiv);
     });
     
-    // =======================================================
-    // ❌ 기존 하단 좋아요 버튼 로직 제거 (이제 각 메모에 버튼이 붙음)
-    // =======================================================
     
     if (targetMemos.length > 1) { 
       const toggleBtn = document.createElement("button");
@@ -480,7 +490,7 @@ export default function Home() {
           onChange={(e) => setSearchKeyword(e.target.value)}
           style={{
             padding: isMobile ? '4px 8px' : '6px 10px', 
-            // 🎯 [키워드 크기 수정] 모바일 60px, PC 100px로 축소
+            // 🎯 [키워드 크기 수정] 모바일 100px로 축소
             width: isMobile ? 100 : 100, 
             flexGrow: 0, 
             borderRadius: 6,
@@ -659,17 +669,60 @@ export default function Home() {
           </button>
         </div>
       </div>
-
-      {/* 🎯 [극한 확보] 5. 지도 높이 조정: calc(100vh - 150px)로 지도 영역을 최대한 확보 */}
-      <div
-        id="map"
+      
+      {/* ======================================================= */}
+      {/* ⭐ [추가] 지도 컨테이너와 내 위치 버튼을 묶는 Relative div */}
+      {/* ======================================================= */}
+      <div 
         style={{
+          position: 'relative',
           width: "100%",
           height: isMobile ? 'calc(100vh - 150px)' : 520, 
           marginTop: isMobile ? 4 : 8, 
           borderRadius: 8,
         }}
-      />
+      >
+        {/* 🎯 [극한 확보] 5. 지도 높이 조정: calc(100vh - 150px)로 지도 영역을 최대한 확보 */}
+        <div
+          id="map"
+          style={{
+            width: "100%",
+            height: '100%', 
+            borderRadius: 8,
+          }}
+        />
+
+        {/* 🚀 내 위치 버튼 (지도 위에 Floating) */}
+        {currentLocation && (
+          <button
+            onClick={goToCurrentLocation}
+            style={{
+              position: 'absolute',
+              // 🎯 모바일 터치 영역 고려, 우측 하단에 배치
+              bottom: isMobile ? 15 : 20, 
+              right: isMobile ? 15 : 20,
+              width: isMobile ? 40 : 44,
+              height: isMobile ? 40 : 44,
+              padding: 0,
+              background: 'white',
+              color: '#007aff',
+              border: '1px solid #ddd',
+              borderRadius: '50%',
+              cursor: 'pointer',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
+              fontSize: isMobile ? '18px' : '20px',
+              zIndex: 10,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+            title="현재 위치로 이동"
+          >
+            {/* 🎯 (타겟) 모양의 이모지 사용 */}
+            <span style={{ transform: 'scale(1.1)' }}>🎯</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }
