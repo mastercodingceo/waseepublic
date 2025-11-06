@@ -89,11 +89,13 @@ export default function Home() {
     container.style.overflow = "hidden";
     container.style.maxHeight = isFullList ? '200px' : 'none';
     container.style.overflowY = isFullList ? 'auto' : 'hidden';
+    container.style.position = 'relative'; // 좋아요 버튼 기준을 위해 relative 설정
 
     memosToDisplay.forEach((m, index) => {
       const memoDiv = document.createElement("div");
       memoDiv.style.padding = "0";
       memoDiv.style.position = 'relative'; 
+      memoDiv.classList.add('memo-item'); // 찜 버튼 간섭 방지를 위해 클래스 추가
 
       if (isFullList && index < memosToDisplay.length - 1) {
         memoDiv.style.borderBottom = "1px solid #f0f0f0";
@@ -104,7 +106,7 @@ export default function Home() {
       const textDiv = document.createElement("div");
       textDiv.style.wordBreak = "break-word";
       textDiv.style.textAlign = "center"; 
-
+      
       const dateStr = (m.startDate && m.endDate)
         ? `<div style="font-size: 11px; color: #fa7272; font-weight: 600; margin: 0 0 2px 0;">📅 ${m.startDate.replace(/-/g, '.')} ~ ${m.endDate.replace(/-/g, '.')}</div>`
         : '';
@@ -119,7 +121,7 @@ export default function Home() {
         ? `<span style="color: #777;">${escapeHtml(m.message)}</span>`
         : '';
       
-        // 🎯 [개선 반영] 화살표 정렬 (요청사항 유지)
+        // 🎯 [개선 반영] 화살표 정렬 (유지)
       const contentHtml = `
           <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 2px;">
             <div style="flex-grow: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${categoryStr}</div>
@@ -128,31 +130,48 @@ export default function Home() {
           </div>
       `;
       
-      // 찜하기 버튼
-      const isLiked = likedMemos.has(m.id);
-      const heartIcon = isLiked ? '❤️' : '🤍'; 
-
-      const heartBtn = document.createElement("button");
-      heartBtn.textContent = heartIcon;
-      heartBtn.style.cssText = `
-          position: absolute;
-          top: 5px;
-          right: 5px;
-          background: none;
-          border: none;
-          cursor: pointer;
-          font-size: 16px;
-          z-index: 10;
-      `;
-      heartBtn.onclick = (e) => {
-        e.stopPropagation(); 
-        toggleLike(m.id);
-        heartBtn.textContent = isLiked ? '🤍' : '❤️';
-      };
-      memoDiv.appendChild(heartBtn);
-      
       textDiv.innerHTML = dateStr + contentHtml;
       memoDiv.appendChild(textDiv);
+      
+      // 단일 메모 또는 첫 번째 메모에만 좋아요 버튼을 표시하여 중복 방지
+      if (index === 0) {
+        // 🎯 [개선 반영] 좋아요 버튼을 오버레이 박스 모서리 밖으로 이동
+        const isLiked = likedMemos.has(m.id);
+        const heartIcon = isLiked ? '❤️' : '🤍'; 
+
+        const heartBtn = document.createElement("button");
+        heartBtn.textContent = heartIcon;
+        heartBtn.style.cssText = `
+            position: absolute;
+            top: 0; 
+            right: 0;
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid #ddd;
+            border-radius: 50%;
+            width: 26px; /* 버튼 크기 지정 */
+            height: 26px; /* 버튼 크기 지정 */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            cursor: pointer;
+            font-size: 14px; 
+            z-index: 20; /* 오버레이 내용보다 위에 오도록 */
+            /* 🎯 핵심: 박스 모서리 밖으로 이동 */
+            transform: translate(50%, -50%); 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        `;
+        heartBtn.onclick = (e) => {
+          e.stopPropagation(); 
+          toggleLike(m.id);
+          // 좋아요 상태 토글 후 버튼 아이콘 업데이트 (토글Like가 비동기이므로, 현재 상태를 반대로 표시)
+          const newIsLiked = !isLiked;
+          heartBtn.textContent = newIsLiked ? '❤️' : '🤍';
+        };
+        // memoDiv가 아닌 container에 붙여서 오버레이 박스 전체에 하나만 표시
+        container.appendChild(heartBtn);
+      }
+      
       container.appendChild(memoDiv);
     });
     
@@ -198,7 +217,7 @@ export default function Home() {
     });
     overlay.setMap(map);
     markerEntry.overlay = overlay;
-  }, [map, likedMemos, toggleLike]);
+  }, [map, likedMemos, toggleLike]); // toggleLike 의존성 추가
 
   // LocalStorage에서 데이터 로드 (초기 1회)
   useEffect(() => {
@@ -442,13 +461,13 @@ export default function Home() {
       
       <div style={{ textAlign: "center", margin: 0 }}>
       
-       {/* 🎯 [극한 압축] 1. 검색 통합 줄: 모바일에서 상하 마진 2px, 컴포넌트 높이 32px로 극단적 축소 */}
+       {/* 🎯 [극한 압축] 1. 검색 통합 줄: 모바일에서 상하 마진 4px, 컴포넌트 높이 32px로 극단적 축소 */}
        <div style={{ 
          display: 'flex', 
          justifyContent: 'center', 
-         gap: isMobile ? 4 : 8, // 모바일에서 간격 4px
-         marginBottom: isMobile ? 4 : 8, // 모바일에서 마진 4px
-         marginTop: isMobile ? 4 : 8, // 모바일에서 마진 4px
+         gap: isMobile ? 4 : 8, 
+         marginBottom: isMobile ? 4 : 8, 
+         marginTop: isMobile ? 4 : 8, 
          alignItems: 'center'
        }}>
          <input
@@ -457,13 +476,14 @@ export default function Home() {
           value={searchKeyword}
           onChange={(e) => setSearchKeyword(e.target.value)}
           style={{
-            padding: isMobile ? '4px 8px' : '6px 10px', // 모바일에서 패딩 극단적 축소
-            width: isMobile ? '35%' : 160, 
-            flexGrow: isMobile ? 1 : 0,
+            padding: isMobile ? '4px 8px' : '6px 10px', 
+            // 🎯 [수정 반영] 검색 키워드 박스 크기를 2/3 수준으로 줄임
+            width: isMobile ? 100 : 100, // 기존 35% -> 23%로 축소
+            flexGrow: 0,
             borderRadius: 6,
             border: "1px solid #ddd",
             transition: 'border-color 0.2s',    
-            height: isMobile ? '32px' : '36px', // 모바일에서 높이 32px로 축소
+            height: isMobile ? '32px' : '36px',
           }}
           onFocus={(e) => e.target.style.borderColor = '#007aff'} 
           onBlur={(e) => e.target.style.borderColor = '#ddd'}
@@ -475,12 +495,12 @@ export default function Home() {
             setSelectedCategory(e.target.value);
           }}
           style={{
-            padding: isMobile ? '4px 8px' : '6px 10px', // 모바일에서 패딩 극단적 축소
-            width: isMobile ? '30%' : 100, 
+            padding: isMobile ? '4px 8px' : '6px 10px', 
+            width: isMobile ? '50' : 100, 
             flexShrink: 0,
             borderRadius: 6,
             border: "1px solid #ddd",
-            height: isMobile ? '32px' : '36px', // 모바일에서 높이 32px로 축소
+            height: isMobile ? '32px' : '36px',
             textAlign: 'center', 
             color: '#000', 
             textAlignLast: 'center',
@@ -498,7 +518,7 @@ export default function Home() {
         <button
           onClick={handleSearch}
           style={{
-            padding: isMobile ? '4px 8px' : '6px 12px', // 모바일에서 패딩 극단적 축소
+            padding: isMobile ? '4px 8px' : '6px 12px', 
             background: "#007aff",
             color: "white",
             border: "none",
@@ -506,7 +526,7 @@ export default function Home() {
             cursor: 'pointer',
             boxShadow: '0 2px 4px rgba(0, 122, 255, 0.2)',
             flexShrink: 0,
-            height: isMobile ? '32px' : '36px', // 모바일에서 높이 32px로 축소
+            height: isMobile ? '32px' : '36px',
             fontSize: isMobile ? '12px' : '14px',
           }}
         >
@@ -514,14 +534,14 @@ export default function Home() {
         </button>
       </div>
 
-      {/* 🎯 [극한 압축] 2. 내 주변 검색 UI: 모바일에서 상하 마진 2px, 컴포넌트 높이 32px로 극단적 축소 */}
+      {/* 🎯 [극한 압축] 2. 내 주변 검색 UI: 모바일에서 상하 마진 4px, 컴포넌트 높이 32px로 극단적 축소 */}
       {currentLocation && (
           <div style={{ 
             display: 'flex', 
             justifyContent: 'center', 
-            gap: isMobile ? 4 : 8, // 모바일에서 간격 4px
-            marginTop: isMobile ? 4 : 8, // 모바일에서 마진 4px
-            marginBottom: isMobile ? 4 : 8, // 모바일에서 마진 4px
+            gap: isMobile ? 4 : 8, 
+            marginTop: isMobile ? 4 : 8, 
+            marginBottom: isMobile ? 4 : 8, 
             alignItems: 'center',
           }}>
             <span style={{ fontSize: isMobile ? 12 : 13, color: '#555', whiteSpace: 'nowrap', flexShrink: 0 }}>내 주변</span>
@@ -531,12 +551,12 @@ export default function Home() {
               value={radius}
               onChange={(e) => setRadius(Math.max(0.5, parseFloat(e.target.value)))}
               style={{
-                padding: isMobile ? '4px 8px' : '6px 10px', // 모바일에서 패딩 극단적 축소
+                padding: isMobile ? '4px 8px' : '6px 10px', 
                 width: 60, 
                 borderRadius: 6,
                 border: "1px solid #ddd",
                 textAlign: 'center',
-                height: isMobile ? '32px' : '36px', // 모바일에서 높이 32px로 축소
+                height: isMobile ? '32px' : '36px',
               }}
               min="0.5"
             />
@@ -552,7 +572,7 @@ export default function Home() {
             }}
               disabled={!radius || radius <= 0}
               style={{
-                padding: isMobile ? '4px 8px' : '6px 12px', // 모바일에서 패딩 극단적 축소
+                padding: isMobile ? '4px 8px' : '6px 12px', 
                 background: isRadiusSearch ? "#ffc107" : "#007aff",
                 color: isRadiusSearch ? "#333" : "white",
                 border: "none",
@@ -561,8 +581,8 @@ export default function Home() {
                 boxShadow: '0 2px 4px rgba(0, 122, 255, 0.2)',
                 fontWeight: isRadiusSearch ? 'bold' : 'normal',
                 whiteSpace: 'nowrap', 
-                fontSize: isMobile ? '11px' : '14px', // 폰트 크기 더 축소
-                height: isMobile ? '32px' : '36px', // 모바일에서 높이 32px로 축소
+                fontSize: isMobile ? '11px' : '14px',
+                height: isMobile ? '32px' : '36px',
               }}
             >
               {isRadiusSearch ? '주변 검색 중' : '주변 검색 시작'}
@@ -571,15 +591,15 @@ export default function Home() {
               <button
                 onClick={() => setIsRadiusSearch(false)}
                 style={{
-                  padding: isMobile ? '4px 8px' : '6px 12px', // 모바일에서 패딩 극단적 축소
+                  padding: isMobile ? '4px 8px' : '6px 12px', 
                   background: "#dc3545",
                   color: "white",
                   border: "none",
                   borderRadius: 6,
                   cursor: 'pointer',
                   whiteSpace: 'nowrap', 
-                  fontSize: isMobile ? '11px' : '14px', // 폰트 크기 더 축소
-                  height: isMobile ? '32px' : '36px', // 모바일에서 높이 32px로 축소
+                  fontSize: isMobile ? '11px' : '14px',
+                  height: isMobile ? '32px' : '36px',
                 }}
               >
                 해제
@@ -588,7 +608,7 @@ export default function Home() {
           </div>
          )}
           
-          {/* 🎯 [극한 압축] 3. 찜 목록 필터 UI: 모바일에서 상하 마진 2px */}
+          {/* 🎯 [극한 압축] 3. 찜 목록 필터 UI: 모바일에서 상하 마진 4px */}
           <div style={{ marginTop: isMobile ? 4 : 8, marginBottom: isMobile ? 4 : 8 }}>
            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
              <input
@@ -606,29 +626,29 @@ export default function Home() {
            </label>
           </div>
 
-        {/* 🎯 [극한 압축] 4. 전체 초기화 버튼: 모바일에서 상하 마진 2px, 버튼 높이 30px로 극단적 축소 */}
+        {/* 🎯 [극한 압축] 4. 전체 초기화 버튼: 모바일에서 상하 마진 4px, 버튼 높이 30px로 극단적 축소 */}
         <div
           style={{
             display: "flex",
             flexDirection: "row",
             justifyContent: "center",
             gap: 8,
-            marginTop: isMobile ? 4 : 8, // 모바일에서 마진 4px
-            marginBottom: isMobile ? 4 : 8, // 모바일에서 마진 4px
+            marginTop: isMobile ? 4 : 8, 
+            marginBottom: isMobile ? 4 : 8, 
           }}
         >
           <button
             onClick={handleShowAll}
             style={{
-              padding: isMobile ? '4px 10px' : '6px 12px', // 모바일에서 패딩 극단적 축소
+              padding: isMobile ? '4px 10px' : '6px 12px', 
               background: "#28a745",
               color: "white",
               border: "none",
               borderRadius: 6,
               cursor: 'pointer',
               boxShadow: '0 2px 4px rgba(40, 167, 69, 0.2)',
-              fontSize: isMobile ? '12px' : '14px', // 폰트 크기 더 축소
-              height: isMobile ? '30px' : '36px', // 버튼 높이 30px로 극단적 축소
+              fontSize: isMobile ? '12px' : '14px',
+              height: isMobile ? '30px' : '36px',
             }}
           >
             전체 필터 초기화
@@ -641,8 +661,8 @@ export default function Home() {
         id="map"
         style={{
           width: "100%",
-          height: isMobile ? 'calc(100vh - 150px)' : 520, // 모바일에서 높이 확보! (상단 UI 높이를 약 150px로 가정)
-          marginTop: isMobile ? 4 : 8, // 지도 상단 마진도 최소화
+          height: isMobile ? 'calc(100vh - 150px)' : 520, 
+          marginTop: isMobile ? 4 : 8, 
           borderRadius: 8,
         }}
       />
