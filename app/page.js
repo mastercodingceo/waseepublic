@@ -7,11 +7,10 @@ import React, { useEffect, useState, useRef, useCallback } from "react";
 
 export default function Home() {
   const [map, setMap] = useState(null);
-  const [selectedPosition, setSelectedPosition] = useState(null);
+  const [selectedPosition, setSelectedPosition] = useState(null); // 이 상태는 이제 사용하지 않음
   const [input, setInput] = useState({ keyword: "", message: "" });
   const [markers, setMarkers] = useState([]); // { id, marker, memos: [], overlay, clickHandler } 
-  const [searchKeyword, setSearchKeyword] = useState("");
-  const [searchKeywordInput, setSearchKeywordInput] = useState("");
+  const [searchKeyword, setSearchKeyword] = useState(""); // 검색어 입력 필드 상태
   const [selectedCategory, setSelectedCategory] = useState("전체");
   const [categories, setCategories] = useState(["전체"]);
   const mapRef = useRef(null);
@@ -64,7 +63,7 @@ export default function Home() {
      });
   }, []);
   
-  // ⭐ [기존] 내 위치로 지도 중심 이동 함수
+  // ⭐ 내 위치로 지도 중심 이동 함수
   const goToCurrentLocation = () => {
     if (map && currentLocation) {
       const moveLatLon = new window.kakao.maps.LatLng(currentLocation.lat, currentLocation.lng);
@@ -79,10 +78,26 @@ export default function Home() {
         alert("현재 위치 정보를 가져올 수 없습니다.");
     }
   };
+  
+  // 🚀 남은 일수를 계산하는 헬퍼 함수
+  const getRemainingDays = (endDateStr) => {
+    if (!endDateStr) return null;
+    
+    // YYYY-MM-DD 형식의 날짜 문자열을 Date 객체로 변환
+    const today = new Date();
+    today.setHours(0, 0, 0, 0); // 오늘 00시 00분
+    
+    const endDate = new Date(endDateStr);
+    endDate.setHours(0, 0, 0, 0); // 마감일 00시 00분
+    
+    // 날짜 차이 (밀리초) 계산 후 일(day)로 변환
+    const diffTime = endDate.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+    
+    return diffDays;
+  };
 
-  // =======================================================
-  // 🚀 [추가] 공유 기능 (Web Share API 우선, 클립보드 폴백)
-  // =======================================================
+  // 🚀 공유 기능 (Web Share API 우선, 클립보드 폴백)
   const shareMemo = useCallback(async (memo) => {
     const title = `WASEE - ${memo.keyword} 할인 정보`;
     const text = `[${memo.category}] ${memo.keyword}: ${memo.message} (기간: ${memo.startDate} ~ ${memo.endDate})`;
@@ -99,7 +114,6 @@ export default function Home() {
           url: url,
         });
       } catch (error) {
-        // 사용자가 공유를 취소하거나, 오류 발생 시
         console.error('Web Share API error or dismissed:', error);
       }
     } else {
@@ -113,9 +127,11 @@ export default function Home() {
       }
     }
   }, []);
+
+
   // =======================================================
-
-
+  // 🎯 [최종 수정된 함수] renderOverlay 
+  // =======================================================
   const renderOverlay = useCallback((markerEntry, filteredMemos = null, isFullList = false) => {
     if (!map) return;
 
@@ -125,6 +141,7 @@ export default function Home() {
     }
 
     const targetMemos = filteredMemos ?? markerEntry.memos;
+    // 오버레이에 표시할 메모: 전체 목록을 보거나 (isFullList=true) 대표 메모만 표시
     const memosToDisplay = isFullList ? targetMemos : (targetMemos.length > 0 ? [targetMemos[0]] : []);
 
     if (memosToDisplay.length === 0) return;
@@ -142,6 +159,61 @@ export default function Home() {
     container.style.overflowY = isFullList ? 'auto' : 'hidden';
     container.style.position = 'relative'; 
 
+    // 모든 메모 중 가장 짧게 남은 D-Day (최대 긴급성) 계산
+    let minRemainingDays = Infinity;
+    targetMemos.forEach(m => {
+        const days = getRemainingDays(m.endDate);
+        if (days !== null && days >= 0) {
+            minRemainingDays = Math.min(minRemainingDays, days);
+        }
+    });
+
+    const remainingDays = minRemainingDays === Infinity ? null : minRemainingDays;
+
+    let badgeText = ''; // 뱃지 텍스트 초기화
+    let badgeColor = '';
+    let badgeBg = '';
+
+    if (remainingDays !== null && remainingDays >= 0) {
+        if (remainingDays === 0) {
+            badgeText = '🚨 오늘 마감!';
+            badgeColor = 'white';
+            badgeBg = '#dc3545'; // 진한 빨강
+        } else if (remainingDays === 1) {
+            badgeText = 'D-1 (가장 급함)'; 
+            badgeColor = 'white';
+            badgeBg = '#ff9900'; // 주황
+        } else if (remainingDays <= 7) {
+            badgeText = `D-${remainingDays} (가장 급함)`; 
+            badgeColor = '#333';
+            badgeBg = '#ffc107'; // 노랑
+        }
+    }
+    
+    // 뱃지 텍스트가 실제로 할당된 경우에만 뱃지 div를 생성하고 추가합니다.
+    if(badgeText) {
+        const badgeDiv = document.createElement("div"); 
+        badgeDiv.textContent = badgeText;
+        badgeDiv.style.cssText = `
+            position: sticky; 
+            top: -5px; 
+            left: -7px;
+            right: -7px;
+            margin: 0 -7px 5px -7px; 
+            padding: 4px 0;
+            text-align: center;
+            font-weight: bold;
+            font-size: 11px;
+            background: ${badgeBg};
+            color: ${badgeColor};
+            border-radius: 5px 5px 0 0; 
+            z-index: 50; 
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        `;
+        container.appendChild(badgeDiv);
+    }
+
+
     memosToDisplay.forEach((m, index) => {
       const memoDiv = document.createElement("div");
       memoDiv.style.padding = "0";
@@ -156,6 +228,7 @@ export default function Home() {
 
       // ----------------------------------------------------
       // ⭐ 좋아요 버튼 (우측 상단)
+      // ----------------------------------------------------
       const isLiked = likedMemos.has(m.id);
       const heartIcon = isLiked ? '❤️' : '🤍'; 
 
@@ -186,9 +259,7 @@ export default function Home() {
       memoDiv.appendChild(heartBtn);
       // ----------------------------------------------------
       
-      // =======================================================
-      // 🚀 [추가] 공유 버튼 (좌측 상단)
-      // =======================================================
+      // 🚀 공유 버튼 (좌측 상단)
       const shareBtn = document.createElement("button");
       shareBtn.textContent = '🔗'; // 링크 아이콘
       shareBtn.style.cssText = `
@@ -208,20 +279,21 @@ export default function Home() {
       
       shareBtn.onclick = (e) => {
         e.stopPropagation(); 
-        shareMemo(m); // 새로 만든 shareMemo 함수 호출
+        shareMemo(m); 
       };
 
       memoDiv.appendChild(shareBtn);
-      // =======================================================
+      // ----------------------------------------------------
 
       const textDiv = document.createElement("div");
       textDiv.style.wordBreak = "break-word";
       textDiv.style.textAlign = "center"; 
-      // 찜 버튼과 겹치지 않도록 우측에 공간 확보, 공유 버튼과 겹치지 않도록 좌측에도 공간 확보
+      // 찜 버튼과 공유 버튼과 겹치지 않도록 좌우에 공간 확보
       textDiv.style.padding = '0 20px 0 20px'; 
       
+      // 기간 텍스트
       const dateStr = (m.startDate && m.endDate)
-        ? `<div style="font-size: 11px; color: #fa7272; font-weight: 600; margin: 0 0 2px 0;">📅 ${m.startDate.replace(/-/g, '.')} ~ ${m.endDate.replace(/-/g, '.')}</div>`
+        ? `<div style="font-size: 11px; color: #555; font-weight: 500; margin: 0 0 2px 0; text-align: left;">📅 ${m.startDate.replace(/-/g, '.')} ~ ${m.endDate.replace(/-/g, '.')}</div>`
         : '';
       
       const categoryStr = (m.category && m.category.trim())
@@ -292,7 +364,9 @@ export default function Home() {
     });
     overlay.setMap(map);
     markerEntry.overlay = overlay;
-  }, [map, likedMemos, toggleLike, shareMemo]); // shareMemo 의존성 추가
+  }, [map, likedMemos, toggleLike, shareMemo]);
+  // =======================================================
+
 
   // LocalStorage에서 데이터 로드 (초기 1회)
   useEffect(() => {
@@ -365,7 +439,7 @@ export default function Home() {
       
       snapshot.forEach((docSnap) => {
         const data = docSnap.data();
-        if (!data.endDate || data.endDate >= today) {
+        if (!data.endDate || data.endDate >= today) { // 마감일이 없거나 오늘 이후인 것만 유효
           validMemos.push({ id: docSnap.id, ...data });
         }
       });
@@ -396,11 +470,11 @@ export default function Home() {
           const marker = new window.kakao.maps.Marker({ position, map: mapObj });
 
           memosByPos[posKey] = {
-           id: posKey,
-           marker,
-           memos: [newMemo],
-           overlay: null,
-           clickHandler: null,
+            id: posKey,
+            marker,
+            memos: [newMemo],
+            overlay: null,
+            clickHandler: null,
           };
         }
       });
@@ -419,8 +493,9 @@ export default function Home() {
       window.kakao.maps.event.removeListener(map, 'click', mapRef.current.mapClickListener);
     }
 
-    const mapClickListener = window.kakao.maps.event.addListener(map, "click", (mouseEvent) => {
-      setSelectedPosition(mouseEvent.latLng); 
+    // 🚨 [핵심 수정 1] setSelectedPosition(mouseEvent.latLng) 호출을 제거했습니다.
+    // 지도 전체 클릭 시 모든 오버레이를 닫기만 하도록 수정했습니다.
+    const mapClickListener = window.kakao.maps.event.addListener(map, "click", () => {
       markers.forEach(entry => {
         if (entry.overlay) {
           entry.overlay.setMap(null);
@@ -430,7 +505,9 @@ export default function Home() {
     });
     mapRef.current.mapClickListener = mapClickListener;
     
+    // 오버레이 토글 로직은 마커 클릭 핸들러에서만 실행됩니다.
     const toggleOverlay = (entry, memosToShow) => {
+      // 다른 마커 오버레이 닫기
       markers.forEach(m => {
         if (m.id !== entry.id && m.overlay) {
           m.overlay.setMap(null);
@@ -438,6 +515,7 @@ export default function Home() {
         }
       });
       
+      // 현재 마커의 오버레이 상태를 토글
       if (entry.overlay) {
         entry.overlay.setMap(null);
         entry.overlay = null;
@@ -446,10 +524,16 @@ export default function Home() {
       }
     };
 
+    // 검색 키워드를 소문자로 변환하여 대소문자 구분 없이 검색 준비
+    const searchKeywordLower = searchKeyword.toLowerCase().trim();
+
     markers.forEach((entry) => {
       const memosToShow = entry.memos.filter((m) => {
         const categoryMatch = selectedCategory === "전체" || m.category === selectedCategory;
-        const keywordMatch = !searchKeyword || m.keyword.includes(searchKeyword);
+        
+        // 키워드 필터링: 대소문자 구분 없이 처리
+        const keywordMatch = !searchKeywordLower || (m.keyword && m.keyword.toLowerCase().includes(searchKeywordLower));
+        
         const likedMatch = !showOnlyLiked || likedMemos.has(m.id);
         
         return categoryMatch && keywordMatch && likedMatch; 
@@ -477,17 +561,9 @@ export default function Home() {
         entry.clickHandler = () => toggleOverlay(entry, memosToShow);
         window.kakao.maps.event.addListener(entry.marker, "click", entry.clickHandler);
         
-        if (isInitialLoad.current) {
-          if (entry.overlay) {
-            entry.overlay.setMap(null);
-            entry.overlay = null;
-          }
-        } else {
-          renderOverlay(entry, memosToShow, false);
-        }
       } else {
         entry.marker.setMap(null);
-        if (entry.overlay) entry.overlay.setMap(null);
+        if (entry.overlay) entry.overlay.setMap(null); // 마커가 사라지면 오버레이도 닫습니다.
       }
     }); 
     
@@ -501,9 +577,10 @@ export default function Home() {
         mapRef.current.mapClickListener = null;
       }
     };
-    
+    // 🚨 [핵심 수정 2] useEffect 의존성 배열에서 selectedPosition을 제거했습니다.
   }, [markers, searchKeyword, selectedCategory, map, renderOverlay, isRadiusSearch, currentLocation, radius, likedMemos, showOnlyLiked]); 
 
+  // 검색 버튼 클릭 시 실행
   const handleSearch = () => {
     isInitialLoad.current = false;
     setSearchKeyword(searchKeyword.trim());
@@ -536,200 +613,200 @@ export default function Home() {
       
       <div style={{ textAlign: "center", margin: 0 }}>
       
-       {/* 🎯 [극한 압축] 1. 검색 통합 줄: 모바일에서 상하 마진 4px, 컴포넌트 높이 32px로 극단적 축소 */}
-       <div style={{ 
-         display: 'flex', 
-         justifyContent: 'center', 
-         gap: isMobile ? 4 : 8, 
-         marginBottom: isMobile ? 4 : 8, 
-         marginTop: isMobile ? 4 : 8, 
-         alignItems: 'center'
-       }}>
-         <input
-          type="text"
-          placeholder="검색 키워드"
-          value={searchKeyword}
-          onChange={(e) => setSearchKeyword(e.target.value)}
-          style={{
-            padding: isMobile ? '4px 8px' : '6px 10px', 
-            // 🎯 [키워드 크기 수정] 모바일 100px로 축소
-            width: isMobile ? 100 : 100, 
-            flexGrow: 0, 
-            borderRadius: 6,
-            border: "1px solid #ddd",
-            transition: 'border-color 0.2s',    
-            height: isMobile ? '32px' : '36px',
-          }}
-          onFocus={(e) => e.target.style.borderColor = '#007aff'} 
-          onBlur={(e) => e.target.style.borderColor = '#ddd'}
-        />
-        <select 
-          value={selectedCategory}
-          onChange={(e) => {
-            isInitialLoad.current = false;
-            setSelectedCategory(e.target.value);
-          }}
-          style={{
-            padding: isMobile ? '4px 8px' : '6px 10px', 
-            // 🎯 [카테고리 크기 수정] 모바일에서 80px로 변경
-            width: isMobile ? 80 : 100, 
-            flexShrink: 0,
-            borderRadius: 6,
-            border: "1px solid #ddd",
-            height: isMobile ? '32px' : '36px',
-            textAlign: 'center', 
-            color: '#000', 
-            textAlignLast: 'center',
-            appearance: 'none', 
-            WebkitAppearance: 'none',
-            MozAppearance: 'none',
-          }}
-        >
-          {categories.map((cat) => (
-            <option key={cat} value={cat}>
-              {cat}
-            </option>
-          ))}
-        </select>
-        <button
-          onClick={handleSearch}
-          style={{
-            padding: isMobile ? '4px 8px' : '6px 12px', 
-            background: "#007aff",
-            color: "white",
-            border: "none",
-            borderRadius: 6,
-            cursor: 'pointer',
-            boxShadow: '0 2px 4px rgba(0, 122, 255, 0.2)',
-            flexShrink: 0,
-            height: isMobile ? '32px' : '36px',
-            fontSize: isMobile ? '12px' : '14px',
-          }}
-        >
-          검색
-        </button>
-      </div>
-
-      {/* 🎯 [극한 압축] 2. 내 주변 검색 UI: 모바일에서 상하 마진 4px, 컴포넌트 높이 32px로 극단적 축소 */}
-      {currentLocation && (
-          <div style={{ 
-            display: 'flex', 
-            justifyContent: 'center', 
-            gap: isMobile ? 4 : 8, 
-            marginTop: isMobile ? 4 : 8, 
-            marginBottom: isMobile ? 4 : 8, 
-            alignItems: 'center',
-          }}>
-            <span style={{ fontSize: isMobile ? 12 : 13, color: '#555', whiteSpace: 'nowrap', flexShrink: 0 }}>내 주변</span>
-            <input
-              type="number"
-              placeholder="반경(km)"
-              value={radius}
-              onChange={(e) => setRadius(Math.max(0.5, parseFloat(e.target.value)))}
-              style={{
-                padding: isMobile ? '4px 8px' : '6px 10px', 
-                width: 60, 
-                borderRadius: 6,
-                border: "1px solid #ddd",
-                textAlign: 'center',
-                height: isMobile ? '32px' : '36px',
-              }}
-              min="0.5"
-            />
-            <span style={{ fontSize: isMobile ? 12 : 13, color: '#555', whiteSpace: 'nowrap', flexShrink: 0 }}>km 이내</span>
-            <button
-              onClick={() => {
-                isInitialLoad.current = false;
-                setIsRadiusSearch(true);
-              if (map && currentLocation) {
-                map.setCenter(new window.kakao.maps.LatLng(currentLocation.lat, currentLocation.lng));
-                map.setLevel(3); 
-              }
-            }}
-              disabled={!radius || radius <= 0}
-              style={{
-                padding: isMobile ? '4px 8px' : '6px 12px', 
-                background: isRadiusSearch ? "#ffc107" : "#007aff",
-                color: isRadiusSearch ? "#333" : "white",
-                border: "none",
-                borderRadius: 6,
-                cursor: 'pointer',
-                boxShadow: '0 2px 4px rgba(0, 122, 255, 0.2)',
-                fontWeight: isRadiusSearch ? 'bold' : 'normal',
-                whiteSpace: 'nowrap', 
-                fontSize: isMobile ? '11px' : '14px',
-                height: isMobile ? '32px' : '36px',
-              }}
-            >
-              {isRadiusSearch ? '주변 검색 중' : '주변 검색 시작'}
-            </button>
-            {isRadiusSearch && (
-              <button
-                onClick={() => setIsRadiusSearch(false)}
-                style={{
-                  padding: isMobile ? '4px 8px' : '6px 12px', 
-                  background: "#dc3545",
-                  color: "white",
-                  border: "none",
-                  borderRadius: 6,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap', 
-                  fontSize: isMobile ? '11px' : '14px',
-                  height: isMobile ? '32px' : '36px',
-                }}
-              >
-                해제
-              </button>
-            )}
-          </div>
-         )}
-          
-          {/* 🎯 [극한 압축] 3. 찜 목록 필터 UI: 모바일에서 상하 마진 4px */}
-          <div style={{ marginTop: isMobile ? 4 : 8, marginBottom: isMobile ? 4 : 8 }}>
-           <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-             <input
-               type="checkbox"
-               checked={showOnlyLiked}
-               onChange={() => {
-                 isInitialLoad.current = false;
-                 setShowOnlyLiked(prev => !prev);
-               }}
-               style={{ marginRight: 6 }}
-             />
-             <span style={{ fontSize: isMobile ? 13 : 14, color: '#333', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
-               ❤️ 찜한 목록만 보기 ({likedMemos.size}개)
-             </span>
-           </label>
-          </div>
-
-        {/* 🎯 [극한 압축] 4. 전체 초기화 버튼: 모바일에서 상하 마진 4px, 버튼 높이 30px로 극단적 축소 */}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            justifyContent: "center",
-            gap: 8,
-            marginTop: isMobile ? 4 : 8, 
-            marginBottom: isMobile ? 4 : 8, 
-          }}
-        >
-          <button
-            onClick={handleShowAll}
-            style={{
-              padding: isMobile ? '4px 10px' : '6px 12px', 
-              background: "#28a745",
-              color: "white",
-              border: "none",
-              borderRadius: 6,
-              cursor: 'pointer',
-              boxShadow: '0 2px 4px rgba(40, 167, 69, 0.2)',
-              fontSize: isMobile ? '12px' : '14px',
-              height: isMobile ? '30px' : '36px',
-            }}
-          >
-            행사 전체 보기
-          </button>
+        {/* 🎯 [극한 압축] 1. 검색 통합 줄: 모바일에서 상하 마진 4px, 컴포넌트 높이 32px로 극단적 축소 */}
+        <div style={{ 
+          display: 'flex', 
+          justifyContent: 'center', 
+          gap: isMobile ? 4 : 8, 
+          marginBottom: isMobile ? 4 : 8, 
+          marginTop: isMobile ? 4 : 8, 
+          alignItems: 'center'
+        }}>
+          <input
+           type="text"
+           placeholder="검색 키워드"
+           value={searchKeyword}
+           onChange={(e) => setSearchKeyword(e.target.value)}
+           style={{
+             padding: isMobile ? '4px 8px' : '6px 10px', 
+             // 🎯 [키워드 크기 수정] 모바일 100px로 축소
+             width: isMobile ? 100 : 100, 
+             flexGrow: 0, 
+             borderRadius: 6,
+             border: "1px solid #ddd",
+             transition: 'border-color 0.2s',    
+             height: isMobile ? '32px' : '36px',
+           }}
+           onFocus={(e) => e.target.style.borderColor = '#007aff'} 
+           onBlur={(e) => e.target.style.borderColor = '#ddd'}
+         />
+         <select 
+           value={selectedCategory}
+           onChange={(e) => {
+             isInitialLoad.current = false;
+             setSelectedCategory(e.target.value);
+           }}
+           style={{
+             padding: isMobile ? '4px 8px' : '6px 10px', 
+             // 🎯 [카테고리 크기 수정] 모바일에서 80px로 변경
+             width: isMobile ? 80 : 100, 
+             flexShrink: 0,
+             borderRadius: 6,
+             border: "1px solid #ddd",
+             height: isMobile ? '32px' : '36px',
+             textAlign: 'center', 
+             color: '#000', 
+             textAlignLast: 'center',
+             appearance: 'none', 
+             WebkitAppearance: 'none',
+             MozAppearance: 'none',
+           }}
+         >
+           {categories.map((cat) => (
+             <option key={cat} value={cat}>
+               {cat}
+             </option>
+           ))}
+         </select>
+         <button
+           onClick={handleSearch}
+           style={{
+             padding: isMobile ? '4px 8px' : '6px 12px', 
+             background: "#007aff",
+             color: "white",
+             border: "none",
+             borderRadius: 6,
+             cursor: 'pointer',
+             boxShadow: '0 2px 4px rgba(0, 122, 255, 0.2)',
+             flexShrink: 0,
+             height: isMobile ? '32px' : '36px',
+             fontSize: isMobile ? '12px' : '14px',
+           }}
+         >
+           검색
+         </button>
         </div>
+
+        {/* 🎯 [극한 압축] 2. 내 주변 검색 UI: 모바일에서 상하 마진 4px, 컴포넌트 높이 32px로 극단적 축소 */}
+        {currentLocation && (
+             <div style={{ 
+               display: 'flex', 
+               justifyContent: 'center', 
+               gap: isMobile ? 4 : 8, 
+               marginTop: isMobile ? 4 : 8, 
+               marginBottom: isMobile ? 4 : 8, 
+               alignItems: 'center',
+             }}>
+               <span style={{ fontSize: isMobile ? 12 : 13, color: '#555', whiteSpace: 'nowrap', flexShrink: 0 }}>내 주변</span>
+               <input
+                 type="number"
+                 placeholder="반경(km)"
+                 value={radius}
+                 onChange={(e) => setRadius(Math.max(0.5, parseFloat(e.target.value)))}
+                 style={{
+                   padding: isMobile ? '4px 8px' : '6px 10px', 
+                   width: 60, 
+                   borderRadius: 6,
+                   border: "1px solid #ddd",
+                   textAlign: 'center',
+                   height: isMobile ? '32px' : '36px',
+                 }}
+                 min="0.5"
+               />
+               <span style={{ fontSize: isMobile ? 12 : 13, color: '#555', whiteSpace: 'nowrap', flexShrink: 0 }}>km 이내</span>
+               <button
+                 onClick={() => {
+                   isInitialLoad.current = false;
+                   setIsRadiusSearch(true);
+                 if (map && currentLocation) {
+                   map.setCenter(new window.kakao.maps.LatLng(currentLocation.lat, currentLocation.lng));
+                   map.setLevel(3); 
+                 }
+               }}
+                 disabled={!radius || radius <= 0}
+                 style={{
+                   padding: isMobile ? '4px 8px' : '6px 12px', 
+                   background: isRadiusSearch ? "#ffc107" : "#007aff",
+                   color: isRadiusSearch ? "#333" : "white",
+                   border: "none",
+                   borderRadius: 6,
+                   cursor: 'pointer',
+                   boxShadow: '0 2px 4px rgba(0, 122, 255, 0.2)',
+                   fontWeight: isRadiusSearch ? 'bold' : 'normal',
+                   whiteSpace: 'nowrap', 
+                   fontSize: isMobile ? '11px' : '14px',
+                   height: isMobile ? '32px' : '36px',
+                 }}
+               >
+                 {isRadiusSearch ? '주변 검색 중' : '주변 검색 시작'}
+               </button>
+               {isRadiusSearch && (
+                 <button
+                   onClick={() => setIsRadiusSearch(false)}
+                   style={{
+                     padding: isMobile ? '4px 8px' : '6px 12px', 
+                     background: "#dc3545",
+                     color: "white",
+                     border: "none",
+                     borderRadius: 6,
+                     cursor: 'pointer',
+                     whiteSpace: 'nowrap', 
+                     fontSize: isMobile ? '11px' : '14px',
+                     height: isMobile ? '32px' : '36px',
+                   }}
+                 >
+                   해제
+                 </button>
+               )}
+             </div>
+            )}
+           
+            {/* 🎯 [극한 압축] 3. 찜 목록 필터 UI: 모바일에서 상하 마진 4px */}
+            <div style={{ marginTop: isMobile ? 4 : 8, marginBottom: isMobile ? 4 : 8 }}>
+             <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+               <input
+                 type="checkbox"
+                 checked={showOnlyLiked}
+                 onChange={() => {
+                   isInitialLoad.current = false;
+                   setShowOnlyLiked(prev => !prev);
+                 }}
+                 style={{ marginRight: 6 }}
+               />
+               <span style={{ fontSize: isMobile ? 13 : 14, color: '#333', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                 ❤️ 찜한 목록만 보기 ({likedMemos.size}개)
+               </span>
+             </label>
+            </div>
+
+         {/* 🎯 [극한 압축] 4. 전체 초기화 버튼: 모바일에서 상하 마진 4px, 버튼 높이 30px로 극단적 축소 */}
+         <div
+           style={{
+             display: "flex",
+             flexDirection: "row",
+             justifyContent: "center",
+             gap: 8,
+             marginTop: isMobile ? 4 : 8, 
+             marginBottom: isMobile ? 4 : 8, 
+           }}
+         >
+           <button
+             onClick={handleShowAll}
+             style={{
+               padding: isMobile ? '4px 10px' : '6px 12px', 
+               background: "#28a745",
+               color: "white",
+               border: "none",
+               borderRadius: 6,
+               cursor: 'pointer',
+               boxShadow: '0 2px 4px rgba(40, 167, 69, 0.2)',
+               fontSize: isMobile ? '12px' : '14px',
+               height: isMobile ? '30px' : '36px',
+             }}
+           >
+             행사 전체 보기
+           </button>
+         </div>
       </div>
       
       {/* ⭐ 지도 컨테이너와 내 위치 버튼을 묶는 Relative div */}
