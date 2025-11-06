@@ -74,6 +74,8 @@ export default function Home() {
     }
 
     const targetMemos = filteredMemos ?? markerEntry.memos;
+    // 2개 이상일 때만 '모두 보기'가 뜨므로, 1개일 때와 2개 이상일 때 모두 찜 버튼을 보여줘야 함.
+    // isFullList가 true일 때는 전체 목록을 보여주고, false일 때는 첫 번째 메모만 보여줌.
     const memosToDisplay = isFullList ? targetMemos : (targetMemos.length > 0 ? [targetMemos[0]] : []);
 
     if (memosToDisplay.length === 0) return;
@@ -89,13 +91,14 @@ export default function Home() {
     container.style.overflow = "hidden";
     container.style.maxHeight = isFullList ? '200px' : 'none';
     container.style.overflowY = isFullList ? 'auto' : 'hidden';
-    container.style.position = 'relative'; // 좋아요 버튼 기준을 위해 relative 설정
+    container.style.position = 'relative'; 
 
     memosToDisplay.forEach((m, index) => {
       const memoDiv = document.createElement("div");
       memoDiv.style.padding = "0";
       memoDiv.style.position = 'relative'; 
-      memoDiv.classList.add('memo-item'); // 찜 버튼 간섭 방지를 위해 클래스 추가
+      // memoDiv의 높이를 확보하기 위해 최소 높이 설정
+      memoDiv.style.minHeight = '30px'; 
 
       if (isFullList && index < memosToDisplay.length - 1) {
         memoDiv.style.borderBottom = "1px solid #f0f0f0";
@@ -103,9 +106,44 @@ export default function Home() {
         memoDiv.style.paddingBottom = "4px";
       }
 
+      // ----------------------------------------------------
+      // ⭐ 좋아요 버튼을 각 메모의 우측 상단에 배치 (아이디어 1의 간섭 문제를 피하기 위해)
+      const isLiked = likedMemos.has(m.id);
+      const heartIcon = isLiked ? '❤️' : '🤍'; 
+
+      const heartBtn = document.createElement("button");
+      heartBtn.textContent = heartIcon;
+      heartBtn.style.cssText = `
+          position: absolute;
+          top: 0; 
+          right: 0;
+          background: transparent;
+          border: none;
+          padding: 0;
+          margin: 0;
+          cursor: pointer;
+          font-size: 14px; 
+          z-index: 10; 
+          /* 🎯 기존 내용과 겹치지 않게 약간 안쪽으로 조정 */
+          transform: translateY(1px); 
+          line-height: 1;
+      `;
+      
+      heartBtn.onclick = (e) => {
+        e.stopPropagation(); 
+        toggleLike(m.id);
+        const newIsLiked = !isLiked;
+        heartBtn.textContent = newIsLiked ? '❤️' : '🤍';
+      };
+      
+      memoDiv.appendChild(heartBtn);
+      // ----------------------------------------------------
+
       const textDiv = document.createElement("div");
       textDiv.style.wordBreak = "break-word";
       textDiv.style.textAlign = "center"; 
+      // 찜 버튼과 겹치지 않도록 우측에 공간 확보
+      textDiv.style.paddingRight = '20px'; 
       
       const dateStr = (m.startDate && m.endDate)
         ? `<div style="font-size: 11px; color: #fa7272; font-weight: 600; margin: 0 0 2px 0;">📅 ${m.startDate.replace(/-/g, '.')} ~ ${m.endDate.replace(/-/g, '.')}</div>`
@@ -121,7 +159,7 @@ export default function Home() {
         ? `<span style="color: #777;">${escapeHtml(m.message)}</span>`
         : '';
       
-        // 🎯 [개선 반영] 화살표 정렬 (유지)
+      // 🎯 화살표 정렬 (유지)
       const contentHtml = `
           <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 2px;">
             <div style="flex-grow: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${categoryStr}</div>
@@ -133,47 +171,12 @@ export default function Home() {
       textDiv.innerHTML = dateStr + contentHtml;
       memoDiv.appendChild(textDiv);
       
-      // 단일 메모 또는 첫 번째 메모에만 좋아요 버튼을 표시하여 중복 방지
-      if (index === 0) {
-        // 🎯 [개선 반영] 좋아요 버튼을 오버레이 박스 모서리 밖으로 이동
-        const isLiked = likedMemos.has(m.id);
-        const heartIcon = isLiked ? '❤️' : '🤍'; 
-
-        const heartBtn = document.createElement("button");
-        heartBtn.textContent = heartIcon;
-        heartBtn.style.cssText = `
-            position: absolute;
-            top: 0; 
-            right: 0;
-            background: rgba(255, 255, 255, 0.9);
-            border: 1px solid #ddd;
-            border-radius: 50%;
-            width: 26px; /* 버튼 크기 지정 */
-            height: 26px; /* 버튼 크기 지정 */
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 0;
-            cursor: pointer;
-            font-size: 14px; 
-            z-index: 20; /* 오버레이 내용보다 위에 오도록 */
-            /* 🎯 핵심: 박스 모서리 밖으로 이동 */
-            transform: translate(50%, -50%); 
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        `;
-        heartBtn.onclick = (e) => {
-          e.stopPropagation(); 
-          toggleLike(m.id);
-          // 좋아요 상태 토글 후 버튼 아이콘 업데이트 (토글Like가 비동기이므로, 현재 상태를 반대로 표시)
-          const newIsLiked = !isLiked;
-          heartBtn.textContent = newIsLiked ? '❤️' : '🤍';
-        };
-        // memoDiv가 아닌 container에 붙여서 오버레이 박스 전체에 하나만 표시
-        container.appendChild(heartBtn);
-      }
-      
       container.appendChild(memoDiv);
     });
+    
+    // =======================================================
+    // ❌ 기존 하단 좋아요 버튼 로직 제거 (이제 각 메모에 버튼이 붙음)
+    // =======================================================
     
     if (targetMemos.length > 1) { 
       const toggleBtn = document.createElement("button");
@@ -477,9 +480,9 @@ export default function Home() {
           onChange={(e) => setSearchKeyword(e.target.value)}
           style={{
             padding: isMobile ? '4px 8px' : '6px 10px', 
-            // 🎯 [수정 반영] 검색 키워드 박스 크기를 2/3 수준으로 줄임
-            width: isMobile ? 100 : 100, // 기존 35% -> 23%로 축소
-            flexGrow: 0,
+            // 🎯 [키워드 크기 수정] 모바일 60px, PC 100px로 축소
+            width: isMobile ? 100 : 100, 
+            flexGrow: 0, 
             borderRadius: 6,
             border: "1px solid #ddd",
             transition: 'border-color 0.2s',    
@@ -496,7 +499,8 @@ export default function Home() {
           }}
           style={{
             padding: isMobile ? '4px 8px' : '6px 10px', 
-            width: isMobile ? '50' : 100, 
+            // 🎯 [카테고리 크기 수정] 모바일에서 80px로 변경
+            width: isMobile ? 80 : 100, 
             flexShrink: 0,
             borderRadius: 6,
             border: "1px solid #ddd",
@@ -651,7 +655,7 @@ export default function Home() {
               height: isMobile ? '30px' : '36px',
             }}
           >
-            전체 필터 초기화
+            행사 전체 보기
           </button>
         </div>
       </div>
