@@ -64,9 +64,7 @@ export default function Home() {
      });
   }, []);
   
-  // =======================================================
-  // ⭐ [추가] 내 위치로 지도 중심 이동 함수
-  // =======================================================
+  // ⭐ [기존] 내 위치로 지도 중심 이동 함수
   const goToCurrentLocation = () => {
     if (map && currentLocation) {
       const moveLatLon = new window.kakao.maps.LatLng(currentLocation.lat, currentLocation.lng);
@@ -81,6 +79,41 @@ export default function Home() {
         alert("현재 위치 정보를 가져올 수 없습니다.");
     }
   };
+
+  // =======================================================
+  // 🚀 [추가] 공유 기능 (Web Share API 우선, 클립보드 폴백)
+  // =======================================================
+  const shareMemo = useCallback(async (memo) => {
+    const title = `WASEE - ${memo.keyword} 할인 정보`;
+    const text = `[${memo.category}] ${memo.keyword}: ${memo.message} (기간: ${memo.startDate} ~ ${memo.endDate})`;
+    
+    // 현재 URL (추후 상세 페이지 URL로 대체할 수 있음)
+    const url = window.location.origin + window.location.pathname + `?memoId=${memo.id}`; 
+    
+    if (navigator.share) {
+      // 1. Web Share API 지원 시 (모바일 최적화)
+      try {
+        await navigator.share({
+          title: title,
+          text: text,
+          url: url,
+        });
+      } catch (error) {
+        // 사용자가 공유를 취소하거나, 오류 발생 시
+        console.error('Web Share API error or dismissed:', error);
+      }
+    } else {
+      // 2. Web Share API 미지원 시 (PC, 폴백) - URL만 클립보드 복사
+      try {
+        await navigator.clipboard.writeText(url);
+        alert(`공유 링크가 클립보드에 복사되었습니다. (URL: ${url})`);
+      } catch (err) {
+        console.error('클립보드 복사 실패:', err);
+        alert('공유 기능을 사용할 수 없습니다.');
+      }
+    }
+  }, []);
+  // =======================================================
 
 
   const renderOverlay = useCallback((markerEntry, filteredMemos = null, isFullList = false) => {
@@ -122,7 +155,7 @@ export default function Home() {
       }
 
       // ----------------------------------------------------
-      // ⭐ 좋아요 버튼을 각 메모의 우측 상단에 배치
+      // ⭐ 좋아요 버튼 (우측 상단)
       const isLiked = likedMemos.has(m.id);
       const heartIcon = isLiked ? '❤️' : '🤍'; 
 
@@ -152,11 +185,40 @@ export default function Home() {
       
       memoDiv.appendChild(heartBtn);
       // ----------------------------------------------------
+      
+      // =======================================================
+      // 🚀 [추가] 공유 버튼 (좌측 상단)
+      // =======================================================
+      const shareBtn = document.createElement("button");
+      shareBtn.textContent = '🔗'; // 링크 아이콘
+      shareBtn.style.cssText = `
+          position: absolute;
+          top: 0; 
+          left: 0; 
+          background: transparent;
+          border: none;
+          padding: 0;
+          margin: 0;
+          cursor: pointer;
+          font-size: 14px; 
+          z-index: 10; 
+          transform: translateY(1px); 
+          line-height: 1;
+      `;
+      
+      shareBtn.onclick = (e) => {
+        e.stopPropagation(); 
+        shareMemo(m); // 새로 만든 shareMemo 함수 호출
+      };
+
+      memoDiv.appendChild(shareBtn);
+      // =======================================================
 
       const textDiv = document.createElement("div");
       textDiv.style.wordBreak = "break-word";
       textDiv.style.textAlign = "center"; 
-      textDiv.style.paddingRight = '20px'; 
+      // 찜 버튼과 겹치지 않도록 우측에 공간 확보, 공유 버튼과 겹치지 않도록 좌측에도 공간 확보
+      textDiv.style.padding = '0 20px 0 20px'; 
       
       const dateStr = (m.startDate && m.endDate)
         ? `<div style="font-size: 11px; color: #fa7272; font-weight: 600; margin: 0 0 2px 0;">📅 ${m.startDate.replace(/-/g, '.')} ~ ${m.endDate.replace(/-/g, '.')}</div>`
@@ -230,7 +292,7 @@ export default function Home() {
     });
     overlay.setMap(map);
     markerEntry.overlay = overlay;
-  }, [map, likedMemos, toggleLike]); // toggleLike 의존성 추가
+  }, [map, likedMemos, toggleLike, shareMemo]); // shareMemo 의존성 추가
 
   // LocalStorage에서 데이터 로드 (초기 1회)
   useEffect(() => {
@@ -670,9 +732,7 @@ export default function Home() {
         </div>
       </div>
       
-      {/* ======================================================= */}
-      {/* ⭐ [추가] 지도 컨테이너와 내 위치 버튼을 묶는 Relative div */}
-      {/* ======================================================= */}
+      {/* ⭐ 지도 컨테이너와 내 위치 버튼을 묶는 Relative div */}
       <div 
         style={{
           position: 'relative',
