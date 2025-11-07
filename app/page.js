@@ -184,15 +184,15 @@ export default function Home() {
             badgeColor = 'white';
             badgeBg = '#dc3545'; // 진한 빨강
         } else if (remainingDays === 1) {
-            badgeText = 'D-1 (가장 급함)'; 
+            badgeText = 'D-1 (마감 임박)'; 
             badgeColor = 'white';
             badgeBg = '#ff9900'; // 주황
         } else if (remainingDays <= 7) {
-            badgeText = `D-${remainingDays} (가장 급함)`; 
+            badgeText = `D-${remainingDays} (마감 7일이내)`; 
             badgeColor = '#333';
             badgeBg = '#ffc107'; // 노랑
         } else if (remainingDays <= 30) {
-            badgeText = `D-${remainingDays} (한 달 이내)`; 
+            badgeText = `D-${remainingDays} (마감 한 달 이내)`; 
             badgeColor = '#333';
             badgeBg = '#e9ecef'; // 연한 회색
         }
