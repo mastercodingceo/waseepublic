@@ -7,15 +7,17 @@ import React, { useEffect, useState, useRef, useCallback } from "react";
 
 export default function Home() {
   const [map, setMap] = useState(null);
-  const [selectedPosition, setSelectedPosition] = useState(null); // 이 상태는 이제 사용하지 않음
+  const [selectedPosition, setSelectedPosition] = useState(null); // 사용되지 않음
   const [input, setInput] = useState({ keyword: "", message: "" });
   const [markers, setMarkers] = useState([]); // { id, marker, memos: [], overlay, clickHandler } 
-  const [searchKeyword, setSearchKeyword] = useState(""); // 검색어 입력 필드 상태
+  const [searchKeyword, setSearchKeyword] = useState(""); 
+  const [searchKeywordInput, setSearchKeywordInput] = useState(""); // 사용되지 않음
   const [selectedCategory, setSelectedCategory] = useState("전체");
   const [categories, setCategories] = useState(["전체"]);
   const mapRef = useRef(null);
   const [isMobile, setIsMobile] = useState(false);
-  const isInitialLoad = useRef(true);
+  // 🚨 [수정] isInitialLoad 상태는 제거하고, 필터링 로직을 단순화합니다.
+  const isInitialLoad = useRef(true); // 남겨두고, 마커 초기화 시에만 사용합니다.
 
   // 내 주변 검색을 위한 상태
   const [currentLocation, setCurrentLocation] = useState(null); // {lat, lng}
@@ -78,24 +80,6 @@ export default function Home() {
         alert("현재 위치 정보를 가져올 수 없습니다.");
     }
   };
-  
-  // 🚀 남은 일수를 계산하는 헬퍼 함수
-  const getRemainingDays = (endDateStr) => {
-    if (!endDateStr) return null;
-    
-    // YYYY-MM-DD 형식의 날짜 문자열을 Date 객체로 변환
-    const today = new Date();
-    today.setHours(0, 0, 0, 0); // 오늘 00시 00분
-    
-    const endDate = new Date(endDateStr);
-    endDate.setHours(0, 0, 0, 0); // 마감일 00시 00분
-    
-    // 날짜 차이 (밀리초) 계산 후 일(day)로 변환
-    const diffTime = endDate.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
-    
-    return diffDays;
-  };
 
   // 🚀 공유 기능 (Web Share API 우선, 클립보드 폴백)
   const shareMemo = useCallback(async (memo) => {
@@ -127,14 +111,33 @@ export default function Home() {
       }
     }
   }, []);
+  
+  // 📅 [추가] 남은 일수를 계산하는 헬퍼 함수
+  const getRemainingDays = (endDateStr) => {
+    if (!endDateStr) return null;
+    
+    // YYYY-MM-DD 형식의 날짜 문자열을 Date 객체로 변환
+    const today = new Date();
+    today.setHours(0, 0, 0, 0); // 오늘 00시 00분
+    
+    const endDate = new Date(endDateStr);
+    endDate.setHours(0, 0, 0, 0); // 마감일 00시 00분
+    
+    // 날짜 차이 (밀리초) 계산 후 일(day)로 변환
+    const diffTime = endDate.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+    
+    return diffDays;
+  };
 
 
   // =======================================================
-  // 🎯 [최종 수정된 함수] renderOverlay 
+  // 🎯 renderOverlay 함수 (D-Day 뱃지 로직 추가)
   // =======================================================
   const renderOverlay = useCallback((markerEntry, filteredMemos = null, isFullList = false) => {
     if (!map) return;
 
+    // 기존 오버레이가 있다면 닫습니다.
     if (markerEntry.overlay) {
       markerEntry.overlay.setMap(null);
       markerEntry.overlay = null;
@@ -163,6 +166,7 @@ export default function Home() {
     let minRemainingDays = Infinity;
     targetMemos.forEach(m => {
         const days = getRemainingDays(m.endDate);
+        // 마감일이 유효하고 오늘 이후인 경우만 카운트 (days >= 0)
         if (days !== null && days >= 0) {
             minRemainingDays = Math.min(minRemainingDays, days);
         }
@@ -187,6 +191,10 @@ export default function Home() {
             badgeText = `D-${remainingDays} (가장 급함)`; 
             badgeColor = '#333';
             badgeBg = '#ffc107'; // 노랑
+        } else if (remainingDays <= 30) {
+            badgeText = `D-${remainingDays} (한 달 이내)`; 
+            badgeColor = '#333';
+            badgeBg = '#e9ecef'; // 연한 회색
         }
     }
     
@@ -252,6 +260,9 @@ export default function Home() {
       heartBtn.onclick = (e) => {
         e.stopPropagation(); 
         toggleLike(m.id);
+        // 좋아요 상태가 바뀌면 오버레이를 닫고 다시 열어서 반영
+        // 🚨 오버레이가 이미 닫힐 예정이므로 굳이 여기서 다시 열 필요는 없음. 
+        // 그러나 즉각적인 UI 피드백을 위해 텍스트만 변경하고 전체 useEffect에서 다시 그리도록 유도.
         const newIsLiked = !isLiked;
         heartBtn.textContent = newIsLiked ? '❤️' : '🤍';
       };
@@ -292,8 +303,16 @@ export default function Home() {
       textDiv.style.padding = '0 20px 0 20px'; 
       
       // 기간 텍스트
+      const itemRemainingDays = getRemainingDays(m.endDate);
+      let dateColor = '#555';
+      if (itemRemainingDays !== null) {
+          if (itemRemainingDays === 0) dateColor = '#dc3545';
+          else if (itemRemainingDays === 1) dateColor = '#ff9900';
+          else if (itemRemainingDays <= 7) dateColor = '#ffc107';
+      }
+
       const dateStr = (m.startDate && m.endDate)
-        ? `<div style="font-size: 11px; color: #555; font-weight: 500; margin: 0 0 2px 0; text-align: left;">📅 ${m.startDate.replace(/-/g, '.')} ~ ${m.endDate.replace(/-/g, '.')}</div>`
+        ? `<div style="font-size: 11px; color: ${dateColor}; font-weight: 500; margin: 0 0 2px 0; text-align: left;">📅 ${m.startDate.replace(/-/g, '.')} ~ ${m.endDate.replace(/-/g, '.')}</div>`
         : '';
       
       const categoryStr = (m.category && m.category.trim())
@@ -328,11 +347,13 @@ export default function Home() {
       if (!isFullList) {
         toggleBtn.textContent = `총 ${targetMemos.length}개의 행사 모두 보기...`;
         toggleBtn.onclick = (e) => { 
+          // 클릭 시 전체 목록 표시
           renderOverlay(markerEntry, filteredMemos, true);
         };
       } else {
         toggleBtn.textContent = `첫 행사만 보기`;
         toggleBtn.onclick = (e) => {
+          // 클릭 시 첫 행사만 표시
           renderOverlay(markerEntry, filteredMemos, false);
         };
       }
@@ -388,6 +409,7 @@ export default function Home() {
     }
   }, [likedMemos]); 
 
+  // 맵 초기화 및 데이터 로드 (컴포넌트 마운트 시 1회)
   useEffect(() => {
     if (typeof window === "undefined") return;
 
@@ -439,7 +461,8 @@ export default function Home() {
       
       snapshot.forEach((docSnap) => {
         const data = docSnap.data();
-        if (!data.endDate || data.endDate >= today) { // 마감일이 없거나 오늘 이후인 것만 유효
+        // 마감일이 없거나 오늘 이후인 것만 유효
+        if (!data.endDate || data.endDate >= today) { 
           validMemos.push({ id: docSnap.id, ...data });
         }
       });
@@ -486,15 +509,18 @@ export default function Home() {
     return cleanupResize;
   }, []);
 
+  // =======================================================
+  // 🎯 [핵심 수정] 마커 필터링 및 오버레이 관리 (useEffect)
+  // =======================================================
   useEffect(() => {
     if (!map || markers.length === 0) return;
     
+    // 이전 지도 클릭 리스너 제거 (이전 코드의 중복 등록 방지)
     if (mapRef.current.mapClickListener) {
       window.kakao.maps.event.removeListener(map, 'click', mapRef.current.mapClickListener);
     }
 
-    // 🚨 [핵심 수정 1] setSelectedPosition(mouseEvent.latLng) 호출을 제거했습니다.
-    // 지도 전체 클릭 시 모든 오버레이를 닫기만 하도록 수정했습니다.
+    // 지도 전체 클릭 시 모든 오버레이 닫기 로직은 유지
     const mapClickListener = window.kakao.maps.event.addListener(map, "click", () => {
       markers.forEach(entry => {
         if (entry.overlay) {
@@ -505,7 +531,7 @@ export default function Home() {
     });
     mapRef.current.mapClickListener = mapClickListener;
     
-    // 오버레이 토글 로직은 마커 클릭 핸들러에서만 실행됩니다.
+    // 오버레이 토글 로직: 마커 클릭 시 동작
     const toggleOverlay = (entry, memosToShow) => {
       // 다른 마커 오버레이 닫기
       markers.forEach(m => {
@@ -531,7 +557,7 @@ export default function Home() {
       const memosToShow = entry.memos.filter((m) => {
         const categoryMatch = selectedCategory === "전체" || m.category === selectedCategory;
         
-        // 키워드 필터링: 대소문자 구분 없이 처리
+        // 키워드 필터링: 대소문자 구분 없이 처리 (기존 코드에서는 대소문자 구분을 했었음)
         const keywordMatch = !searchKeywordLower || (m.keyword && m.keyword.toLowerCase().includes(searchKeywordLower));
         
         const likedMatch = !showOnlyLiked || likedMemos.has(m.id);
@@ -551,22 +577,38 @@ export default function Home() {
         distanceMatch = dist <= radius;
       }
       
+      // 필터링된 메모가 있고, 거리 조건도 맞으면 마커 표시 및 이벤트 연결
       if (memosToShow.length > 0 && distanceMatch) {
         entry.marker.setMap(map);
 
+        // 이전 클릭 핸들러가 있다면 제거
         if (entry.clickHandler) {
           window.kakao.maps.event.removeListener(entry.marker, 'click', entry.clickHandler); 
         }
-
+        
+        // 새 클릭 핸들러 설정
         entry.clickHandler = () => toggleOverlay(entry, memosToShow);
         window.kakao.maps.event.addListener(entry.marker, "click", entry.clickHandler);
         
+        // 🚨 [핵심 수정]: 필터링이나 검색이 변경되면 오버레이를 닫고 다시 열어 메모가 즉시 표시되도록 합니다.
+        // 마커는 지도에 남아있으므로, 오버레이만 닫고 다시 열어 메모 내용을 업데이트합니다.
+        if (!isInitialLoad.current) {
+             if (entry.overlay) {
+                 entry.overlay.setMap(null);
+                 entry.overlay = null;
+             }
+             // 필터링된 내용으로 바로 오버레이를 표시합니다.
+             renderOverlay(entry, memosToShow, false); 
+        }
+        
       } else {
+        // 조건에 맞지 않으면 마커와 오버레이 모두 제거
         entry.marker.setMap(null);
-        if (entry.overlay) entry.overlay.setMap(null); // 마커가 사라지면 오버레이도 닫습니다.
+        if (entry.overlay) entry.overlay.setMap(null); 
       }
     }); 
     
+    // 초기 로드 플래그는 여기서 해제
     if (isInitialLoad.current) {
       isInitialLoad.current = false;
     }
@@ -577,32 +619,43 @@ export default function Home() {
         mapRef.current.mapClickListener = null;
       }
     };
-    // 🚨 [핵심 수정 2] useEffect 의존성 배열에서 selectedPosition을 제거했습니다.
+    // 의존성: 필터링/검색 관련 모든 상태를 포함
   }, [markers, searchKeyword, selectedCategory, map, renderOverlay, isRadiusSearch, currentLocation, radius, likedMemos, showOnlyLiked]); 
+  // =======================================================
 
   // 검색 버튼 클릭 시 실행
   const handleSearch = () => {
+    // setSearchKeyword(searchKeyword.trim()); 대신에, 
+    // 이미 onChange에서 searchKeyword 상태가 업데이트되고 있으므로 
+    // 이 함수는 단순히 isInitialLoad.current를 false로 설정하는 역할만 수행해도 됩니다.
+    // 하지만, 검색어의 '확정'을 위해 버튼 클릭 시 검색을 확정하고 싶으시다면
+    // searchKeywordInput 상태를 도입하여 버튼 클릭 시 searchKeyword로 복사하는 방법이 더 좋습니다.
+    // 현재 코드에서는 searchKeyword를 직접 사용하셨으므로, 아래와 같이 isInitialLoad만 재설정합니다.
     isInitialLoad.current = false;
-    setSearchKeyword(searchKeyword.trim());
+    // searchKeyword 상태 변경 시 useEffect가 재실행되므로, 여기서 추가적인 상태 변경은 필요하지 않습니다.
   };
   
+  // 전체 보기 버튼 클릭 시 실행
   const handleShowAll = () => {
     isInitialLoad.current = false; 
-    const alreadyShowingAll = searchKeyword === "" && selectedCategory === "전체" && !isRadiusSearch && !showOnlyLiked;
     setSearchKeyword("");
     setSelectedCategory("전체");
     setIsRadiusSearch(false);
     setShowOnlyLiked(false);
     
-    if (alreadyShowingAll) {
-      markers.forEach(entry => {
-        const memosToShow = entry.memos; 
-        if (memosToShow.length > 0) {
-          renderOverlay(entry, memosToShow, false);
+    // 모든 필터가 해제되었을 때, 모든 마커의 오버레이를 바로 열어주도록 로직을 수정했습니다.
+    markers.forEach(entry => {
+        // 마커가 지도에 표시되어 있는 경우 (distanceMatch는 고려하지 않음. 전체보기이므로)
+        if (entry.marker.getMap()) {
+            if (entry.overlay) {
+                 entry.overlay.setMap(null);
+                 entry.overlay = null;
+            }
+            renderOverlay(entry, entry.memos, false);
         }
-      });
-    } 
+    }); 
   };
+
 
   return (
     <div style={{ padding: isMobile ? 8 : 12 }} className="map-ui-wrapper">
