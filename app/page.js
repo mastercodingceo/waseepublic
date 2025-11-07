@@ -377,6 +377,41 @@ export default function Home() {
       container.appendChild(toggleBtn);
     }
 
+    const position = markerEntry.marker.getPosition();
+    const memoName = escapeHtml(targetMemos[0].keyword || "할인 장소"); // 첫 번째 메모의 키워드를 이름으로 사용
+
+    // 카카오맵 길찾기 URL 생성: '현재위치'에서 마커 위치로 연결
+    const roadLink = `https://map.kakao.com/?sName=현재위치&eName=${memoName}&eX=${position.getLng()}&eY=${position.getLat()}&eType=PLACE`;
+
+    const directionBtn = document.createElement("button");
+    directionBtn.textContent = '🧭 길찾기 (카카오맵)';
+    directionBtn.style.cssText = `
+        display: block;
+        width: 100%;
+        margin-top: 8px; 
+        padding: 6px 0;
+        background: #f7e600; /* 카카오톡 옐로우 */
+        color: #3c1e1e; /* 카카오톡 블랙 */ 
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 11px;
+        font-weight: 700;
+    `;
+    directionBtn.onclick = (e) => { 
+        e.stopPropagation();
+        window.open(roadLink, '_blank'); // 새 탭에서 열기
+    };
+    
+    const directionWrapper = document.createElement("div");
+    directionWrapper.style.cssText = 'margin-top: 5px; border-top: 1px solid #f0f0f0; padding-top: 5px;';
+    directionWrapper.appendChild(directionBtn);
+
+    // ----------------------------------------------------
+    // 🚀 [추가] 마지막에 길찾기 버튼을 오버레이 컨테이너에 붙입니다.
+    // ----------------------------------------------------
+    container.appendChild(directionWrapper);
+
     const overlay = new window.kakao.maps.CustomOverlay({
       content: container,
       position: markerEntry.marker.getPosition(),
