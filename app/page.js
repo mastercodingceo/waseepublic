@@ -665,9 +665,8 @@ export default function Home() {
         window.kakao.maps.event.addListener(entry.marker, "click", entry.clickHandler);
         
         // 🔥 [요구사항 3 반영] 필터링 조건에 맞으면 오버레이를 자동으로 엽니다.
-        // 다른 오버레이가 이미 열려있지 않다면 (UX를 위해 한 번에 하나의 오버레이만 여는 것을 유지)
-        const isAnyOverlayOpen = markers.some(m => m.isOverlayOpen);
-
+        // *주의: 이 로직은 모든 필터링된 마커의 오버레이를 동시에 엽니다.
+        
         // 이전 오버레이가 있더라도 닫고 다시 열어서 필터링 결과 반영
         if (entry.overlay) {
           entry.overlay.setMap(null);
@@ -675,15 +674,6 @@ export default function Home() {
           entry.isOverlayOpen = false; 
         }
         
-        // 초기 로딩 시 또는 검색/필터링 시 오버레이를 자동으로 열지만, 
-        // 맵 이동이나 확대/축소 등 맵 상태 변화가 아닌 필터링 상태 변화(searchKeyword, selectedCategory 등)에만 
-        // 전체 오버레이를 엽니다. (UX: 갑자기 모든 마커가 열리는 것을 방지)
-        // 여기서는 필터링 조건이 만족하면 일단 오버레이를 자동으로 엽니다.
-        // *주의: 이 코드는 모든 마커에 대해 반복되므로, 모든 필터링된 마커의 오버레이가 동시에 열립니다.*
-        // UX를 위해 이 부분은 마커의 개수가 적을 때만 고려하거나,
-        // **필터링된 마커가 1개일 때만 자동 오픈**하는 것이 일반적입니다.
-        // 사용자 요구사항이 '마크와 마크위치의 모든 내용이 바로 보일 수 있게'이므로, 
-        // **필터링된 마커에 대해 `renderOverlay`를 바로 호출**합니다.
         renderOverlay(entry, memosToShow, false); 
         entry.isOverlayOpen = true;
 
@@ -717,16 +707,17 @@ export default function Home() {
     // [요구사항 3 대비] useEffect 재실행으로 오버레이 자동 오픈
   };
   
-  // 전체 보기 버튼 클릭 시 실행
+  // 🔥 [핵심 수정] 전체 보기 버튼 클릭 시 실행
   const handleShowAll = () => {
     isInitialLoad.current = false; 
+    // 모든 필터링 상태를 기본값으로 초기화
     setSearchKeyword("");
     setSelectedCategory("전체");
     setIsRadiusSearch(false);
     setShowOnlyLiked(false);
     
-    // 모든 필터가 해제되었을 때, 모든 마커의 오버레이를 닫고 필터링된 결과만 남기도록 합니다.
-    // [요구사항 3 대비] useEffect 재실행으로 오버레이 자동 오픈
+    // 오버레이 강제 닫기 로직은 제거합니다. (필터 상태 초기화 후 useEffect에서 자동으로 모든 마커/오버레이가 열리기 때문)
+    // 이전 코드를 유지하면 모든 마커가 보인 후 오버레이가 닫히는 문제가 발생할 수 있습니다.
   };
 
 
