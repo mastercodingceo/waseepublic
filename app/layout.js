@@ -1,45 +1,50 @@
-// app/layout.js
-import "./globals.css";
-import Navbar from "./components/Navbar";
-import Footer from "./components/Footer";
-import { Inter } from "next/font/google";
+import "./globals.css"; // globals.css에 Tailwind import 필요
+import { collection, getDocs } from "firebase/firestore";
+import { db } from "../firebase"; // firebase.js 경로는 프로젝트에 맞게 확인해주세요.
 
-const inter = Inter({ subsets: ["latin"] });
+// 모든 페이지에서 사용할 이벤트 데이터 불러오기
+async function getEventData() {
+    try {
+        const snapshot = await getDocs(collection(db, "memos"));
+        const data = snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data(),
+            // Firestore Timestamp 처리 (필요시)
+            createdAt: doc.data().createdAt?.toDate()?.toISOString() || null,
+        }));
+        return data;
+    } catch (error) {
+        console.error("Failed to fetch event data in layout:", error);
+        return [];
+    }
+}
 
 export const metadata = {
-  title: "WASEE: 내 주변 할인 정보",
-  description: "WASEE와 함께 주변의 HOT한 할인 정보를 놓치지 마세요!",
+    title: "WASEE - Hot Sale Events",
+    description: "지역 할인 행사 정보 플랫폼",
 };
 
-export default function RootLayout({ children }) {
-  return (
-    <html lang="ko">
-      <head>
-        {/* Kakao Map SDK를 비동기로 로드하기 위한 메타데이터. 
-            NEXT_PUBLIC_KAKAO_KEY는 .env 파일에 설정되어 있어야 합니다. */}
-        <script
-          defer
-          src={`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${process.env.NEXT_PUBLIC_KAKAO_KEY}&libraries=services,clusterer&autoload=false`}
-        ></script>
-      </head>
-      <body className={inter.className} style={{ margin: 0, padding: 0 }}>
-        {/* 모든 페이지에 공통으로 적용될 네비게이션 바 */}
-        <Navbar />
-        
-        {/* 페이지별 내용이 들어갈 부분 */}
-        <main style={{ 
-          minHeight: 'calc(100vh - 100px)', // Navbar와 Footer 높이를 고려하여 설정
-          paddingTop: '60px', // Navbar 높이만큼 공백 추가
-          paddingBottom: '40px', // Footer 높이만큼 공백 추가
-          maxWidth: '1200px', // 페이지 최대 너비 설정 (선택 사항)
-          margin: '0 auto', 
-        }}>
-          {children}
-        </main>
-        
-        {/* 모든 페이지에 공통으로 적용될 푸터 */}
-        <Footer />
-      </body>
-    </html>
-  );
+export default async function RootLayout({ children }) {
+    // 모든 이벤트를 미리 서버 컴포넌트에서 로드
+    const allEvents = await getEventData();
+
+    return (
+        <html lang="ko">
+            <body>
+                <main>
+                    {/* 클라이언트 컴포넌트에 서버에서 가져온 데이터를 전달 */}
+                    {/* 이벤트 목록, 분류 목록 추출 등의 로직은 클라이언트 컴포넌트에서 처리 */}
+                    <div id="event-data" data-events={JSON.stringify(allEvents)} style={{ display: 'none' }}></div>
+                    {children}
+                </main>
+            </body>
+        </html>
+    );
 }
+
+// globals.css 파일에는 최소한 아래 내용이 포함되어야 합니다.
+/*
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+*/

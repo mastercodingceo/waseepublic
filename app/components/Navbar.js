@@ -1,93 +1,99 @@
-// app/components/Navbar.js
 "use client";
-import Link from 'next/link';
-import { useState } from 'react';
 
-const Navbar = () => {
-  const [search, setSearch] = useState('');
+import { useState } from "react";
+import Link from "next/link";
 
-  const handleSearch = (e) => {
+export default function Navbar({ onSearch = () => {}, onHome = () => {} }) {
+  const [q, setQ] = useState("");
+
+  const handleSubmit = (e) => {
     e.preventDefault();
-    // 🎯 [향후 구현] 검색 기능: 
-    // 여기서는 간단히 로그만 찍고, 실제로는 /map 페이지로 이동시키거나
-    // API 검색을 실행하여 결과를 표시할 수 있습니다.
-    console.log("Navbar 검색 실행:", search);
-    // 홈 화면에서는 검색창이 메인 기능이 아니므로, /map 페이지의 검색 기능을 활용하는 것을 권장합니다.
+    onSearch(q);
   };
 
   return (
-    <nav style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      width: '100%',
-      height: '60px',
-      backgroundColor: '#007aff', // WASEE 메인 색상 (파란색)
-      color: 'white',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      padding: '0 20px',
-      boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-      zIndex: 1000,
-    }}>
-      {/* 로고 / 홈 링크 */}
-      <Link href="/" style={{ 
-        fontSize: '24px', 
-        fontWeight: 'bold', 
-        textDecoration: 'none', 
-        color: 'white',
-        letterSpacing: '1px',
-      }}>
-        WASEE
-      </Link>
+    <header style={headerStyle}>
+      <div style={leftStyle} onClick={() => { onHome(); }}>
+        {/* 랜덤 로고(간단 SVG, 나중에 이미지로 교체 가능) */}
+        <div style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+          <svg width="36" height="36" viewBox="0 0 100 100" style={{ borderRadius: 8 }}>
+            <rect x="4" y="4" width="92" height="92" rx="14" fill="#111827" />
+            <text x="50" y="62" textAnchor="middle" fontSize="48" fontWeight="700" fill="#fff">W</text>
+          </svg>
+          <div style={{ fontWeight: 800, fontSize: 18 }}>WASEE</div>
+        </div>
+      </div>
 
-      {/* 검색창 (홈 화면에서는 단순하게 유지) */}
-      <form onSubmit={handleSearch} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <form onSubmit={handleSubmit} style={searchFormStyle}>
         <input
-          type="text"
-          placeholder="업체/키워드 검색"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          style={{
-            padding: '6px 10px',
-            borderRadius: '4px',
-            border: '1px solid #ddd',
-            width: '180px',
-            fontSize: '14px',
-            color: '#333',
-          }}
+          placeholder="검색어 입력 (예: 노가리)"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          style={searchInputStyle}
         />
-        <button 
-          type="submit" 
-          style={{ 
-            padding: '6px 10px', 
-            borderRadius: '4px', 
-            border: 'none', 
-            backgroundColor: '#ffc107', // 강조 색상 (노란색)
-            color: '#333', 
-            cursor: 'pointer',
-            fontWeight: 'bold',
-          }}
-        >
-          🔍 검색
-        </button>
+        <button type="submit" style={searchBtnStyle}>검색</button>
       </form>
 
-      {/* 메뉴 링크 */}
-      <div style={{ display: 'flex', gap: '20px', fontSize: '15px' }}>
-        <Link href="/" style={{ textDecoration: 'none', color: 'white', fontWeight: '500' }}>
-          🏠 홈
+      <div style={rightStyle}>
+        <Link href="/">
+          <a style={navBtn}>홈</a>
         </Link>
-        <Link href="/map" style={{ textDecoration: 'none', color: 'white', fontWeight: '500' }}>
-          🗺️ 지도보기
-        </Link>
-        <Link href="/contact" style={{ textDecoration: 'none', color: 'white', fontWeight: '500' }}>
-          ✉️ 문의하기
+        <Link href="/contact">
+          <a style={navBtn}>문의하기</a>
         </Link>
       </div>
-    </nav>
+    </header>
   );
+}
+
+const headerStyle = {
+  display: "flex",
+  alignItems: "center",
+  gap: 12,
+  padding: 12,
+  borderBottom: "1px solid #eee",
+  position: "sticky",
+  top: 0,
+  background: "white",
+  zIndex: 40,
 };
 
-export default Navbar;
+const leftStyle = { display: "flex", alignItems: "center", minWidth: 120, cursor: "pointer" };
+
+const searchFormStyle = {
+  display: "flex",
+  flex: 1,
+  gap: 6,
+  alignItems: "center",
+  justifyContent: "center",
+};
+
+const searchInputStyle = {
+  flex: 1,
+  padding: "10px 12px",
+  borderRadius: 10,
+  border: "1px solid #ddd",
+  minWidth: 120,
+};
+
+const searchBtnStyle = {
+  padding: "10px 14px",
+  borderRadius: 10,
+  border: "none",
+  background: "#007aff",
+  color: "white",
+  cursor: "pointer",
+  boxShadow: "0 6px 18px rgba(0,0,0,0.08)",
+};
+
+const rightStyle = { display: "flex", gap: 8, alignItems: "center" };
+
+const navBtn = {
+  padding: "8px 10px",
+  borderRadius: 8,
+  background: "#fff",
+  border: "1px solid #eee",
+  textDecoration: "none",
+  display: "inline-block",
+  transition: "transform .12s ease, box-shadow .12s ease",
+};
