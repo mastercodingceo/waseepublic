@@ -1,76 +1,55 @@
+// app/components/HomeBanner.js
 "use client";
-import React, { useRef } from 'react';
-import EventItems from './EventItems'; // 업체 아이템 재사용
-import { ChevronLeft, ChevronRight, Flame } from 'lucide-react';
 
-export default function HomeBanner({ hotEvents, formatPrice }) {
-    const scrollRef = useRef(null);
+import Link from "next/link";
 
-    if (hotEvents.length === 0) return null;
+export default function HomeBanner({ items = [] }) {
+  // items: array of memos (isHot true)
+  return (
+    <div style={{ padding: '0 6px' }}>
+      <h3 style={{
+        textAlign: "center",
+        color: "#dc3545",
+        fontWeight: 900,
+        fontSize: 18,
+        margin: "10px 0",
+      }}>
+        🔥 [ HOT 할인 행사! ]
+      </h3>
 
-    const scroll = (direction) => {
-        if (scrollRef.current) {
-            const containerWidth = scrollRef.current.offsetWidth;
-            const scrollAmount = containerWidth / 2; // 한 화면의 절반 정도 이동
-            
-            if (direction === 'left') {
-                scrollRef.current.scrollBy({ left: -scrollAmount, behavior: 'smooth' });
-            } else {
-                scrollRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
-            }
-        }
-    };
-
-    return (
-        <section className="my-8">
-            <h2 className="text-2xl sm:text-3xl font-bold mb-4 flex items-center text-gray-800">
-    <Flame className="w-6 h-6 mr-2 text-red-500" /> {/* Fire -> Flame으로 변경 */}
-    <span className="text-red-600">[ HOT 할인 행사! ]</span>
-</h2>
-
-            <div className="relative">
-                {/* 좌우 스크롤 버튼 (데스크톱/태블릿에서만 보이고 모바일에서는 숨김) */}
-                <button 
-                    onClick={() => scroll('left')} 
-                    className="absolute left-0 top-1/2 -translate-y-1/2 z-10 p-2 bg-white rounded-full shadow-lg hover:bg-gray-100 hidden sm:block"
-                >
-                    <ChevronLeft className="w-6 h-6 text-gray-700" />
-                </button>
-                <button 
-                    onClick={() => scroll('right')} 
-                    className="absolute right-0 top-1/2 -translate-y-1/2 z-10 p-2 bg-white rounded-full shadow-lg hover:bg-gray-100 hidden sm:block"
-                >
-                    <ChevronRight className="w-6 h-6 text-gray-700" />
-                </button>
-
-                {/* HOT 이벤트 목록 (모바일 최적화: 세로 한줄, 터치 슬라이드, 한 화면에 2개 업체) */}
-                <div 
-                    ref={scrollRef}
-                    className="flex overflow-x-scroll snap-x snap-mandatory hide-scrollbar pb-2"
-                    style={{ WebkitOverflowScrolling: 'touch' }} // iOS에서 부드러운 스크롤링
-                >
-                    {hotEvents.map((event, index) => (
-                        <div 
-                            key={event.id} 
-                            // 모바일: 1/2 화면 너비 (한 화면에 2개), 데스크톱: 1/4 (4개)
-                            className="flex-shrink-0 w-1/2 sm:w-1/3 md:w-1/4 snap-start px-2"
-                        >
-                            <EventItems event={event} formatPrice={formatPrice} isHot={true} />
-                        </div>
-                    ))}
+      {items.length === 0 ? (
+        <div style={{ textAlign: 'center', padding: 12, color: '#666' }}>현재 HOT 이벤트가 없습니다.</div>
+      ) : (
+        <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch", paddingBottom: 6 }}>
+          <div style={{ display: "flex", gap: 10 }}>
+            {items.map((it) => (
+              <Link key={it.id} href={`/map?focus=${encodeURIComponent(it.id)}`} style={{
+                minWidth: "46%",
+                boxSizing: "border-box",
+                scrollSnapAlign: "start",
+                background: "#fff",
+                borderRadius: 10,
+                padding: 10,
+                boxShadow: "0 6px 18px rgba(0,0,0,0.06)",
+                display: "flex",
+                gap: 8,
+                alignItems: "center",
+                textDecoration: "none",
+                color: "inherit"
+              }}>
+                <img src={it.imageUrl || "/default-event.png"} alt={it.keyword || it.storeName}
+                  style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 8 }} />
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 13, color: "#007aff", fontWeight: 800 }}>{it.category || "기타"}</div>
+                  <div style={{ fontSize: 15, fontWeight: 800, marginTop: 6 }}>{it.storeName}</div>
+                  <div style={{ fontSize: 13, color: "#28a745", fontWeight: 700, marginTop: 6 }}>{it.price ? `${Number(it.price).toLocaleString()}원` : "가격미정"}</div>
+                  <div style={{ fontSize: 12, color: "#666", marginTop: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{it.keyword}</div>
                 </div>
-            </div>
-        </section>
-    );
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
-
-// 스크롤바 숨김을 위한 CSS (globals.css에 추가하거나 style 태그 사용)
-/*
-.hide-scrollbar {
-    -ms-overflow-style: none;  // IE and Edge
-    scrollbar-width: none;  // Firefox
-}
-.hide-scrollbar::-webkit-scrollbar {
-    display: none;  // Chrome, Safari, Opera
-}
-*/
