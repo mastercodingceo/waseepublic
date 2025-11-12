@@ -4,11 +4,11 @@
 import EventItem from "./EventItem";
 import { useState } from "react";
 
-export default function EventList({ groups = [], allCount = 0, loadMore = ()=>{}, distinctCategories = [] }) {
+// distinctCategories prop은 이제 HomePageClient의 상단 select에서 사용되므로 EventList에서는 제거
+export default function EventList({ groups = [], allCount = 0, loadMore = ()=>{}}) {
   return (
     <div style={{ paddingBottom: 40 }}>
-      {/* 분류는 이 컴포넌트 내부에서 토글형으로 확장되게 처리 */}
-      <CategoryAccordion categories={distinctCategories} />
+      {/* CategoryAccordion 제거됨 - 상단 select에서 처리 */}
 
       <div style={{
         display: "flex",
@@ -17,6 +17,7 @@ export default function EventList({ groups = [], allCount = 0, loadMore = ()=>{}
         marginTop: 8
       }}>
         {groups.map(g => (
+          // 모바일 최적화를 위해 width를 calc(50% - 6px)로 유지
           <div key={g.groupKey} style={{ width: "calc(50% - 6px)" }}>
             <EventItem group={g} />
           </div>
@@ -31,7 +32,8 @@ export default function EventList({ groups = [], allCount = 0, loadMore = ()=>{}
             border: "none",
             background: "#007aff",
             color: "white",
-            cursor: "pointer"
+            cursor: "pointer",
+            fontWeight: 700
           }}>더 보기</button>
         )}
         {allCount === 0 && (
@@ -40,47 +42,4 @@ export default function EventList({ groups = [], allCount = 0, loadMore = ()=>{}
       </div>
     </div>
   );
-}
-
-// Accordion for categories (toggle expands list vertically)
-function CategoryAccordion({ categories = [] }) {
-  const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState(""); // not linked to parent; could lift if needed
-
-  return (
-    <div style={{ border: "1px solid #f0f0f0", borderRadius: 8, padding: 8 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={{ fontWeight: "700" }}>분류</div>
-        <button onClick={() => setOpen(prev => !prev)} style={{
-          padding: "6px 10px",
-          background: "#fff",
-          border: "1px solid #ddd",
-          borderRadius: 8,
-          cursor: "pointer"
-        }}>
-          {open ? "접기" : "항목 보기"}
-        </button>
-      </div>
-
-      {open && (
-        <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 8 }}>
-          <button onClick={() => setSelected("")} style={catBtnStyle(selected === "")}>전체보기</button>
-          {categories.map(c => (
-            <button key={c} onClick={() => setSelected(c)} style={catBtnStyle(selected === c)}>{c}</button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function catBtnStyle(active) {
-  return {
-    padding: "8px 10px",
-    borderRadius: 8,
-    border: active ? "2px solid #007aff" : "1px solid #ddd",
-    background: active ? "#e8f2ff" : "#fff",
-    cursor: "pointer",
-    textAlign: "left"
-  };
 }

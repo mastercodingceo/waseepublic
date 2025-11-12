@@ -6,15 +6,13 @@ import Link from "next/link";
 
 /**
  * props:
- *  group: {
- *    groupKey,
- *    storeName,
- *    lat, lng,
- *    primaryEvent, // event object
- *    allEvents: [ ... ] // array of event objects (same place)
- *  }
- *
- * We show primaryEvent in card (shortest duration). "다른행사" opens modal with tabs/list of allEvents.
+ * group: {
+ * groupKey,
+ * storeName,
+ * lat, lng,
+ * primaryEvent, // event object
+ * allEvents: [ ... ] // array of event objects (same place)
+ * }
  */
 
 export default function EventItem({ group }) {
@@ -22,7 +20,7 @@ export default function EventItem({ group }) {
   const [isModalOpen, setModalOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
 
-  // D-day calculation helper
+  // D-day calculation helper (수정 없음)
   const getRemainingDays = (endDateStr) => {
     if (!endDateStr) return null;
     const today = new Date(); today.setHours(0,0,0,0);
@@ -32,6 +30,31 @@ export default function EventItem({ group }) {
     return diff;
   };
 
+  // D-day 뱃지 스타일링 헬퍼 (추가)
+  const getDDayBadge = (remDays) => {
+    if (remDays === null || remDays < 0) {
+      const text = remDays < 0 ? "종료됨" : "기간 미정";
+      const style = { color: "#999", backgroundColor: "#f5f5f5" };
+      return <span style={{...badgeBaseStyle, ...style}}>{text}</span>;
+    }
+    
+    let text, style;
+    if (remDays === 0) { // 당일
+      text = "🔥 D-DAY";
+      style = { color: "#fff", backgroundColor: "#dc3545", fontWeight: 800 };
+    } else if (remDays === 1) { // 하루 전
+      text = `⚠️ D-${remDays}`;
+      style = { color: "#333", backgroundColor: "#ffc107", fontWeight: 700 };
+    } else if (remDays <= 7) { // 일주일 이내
+      text = `D-${remDays}`;
+      style = { color: "#fff", backgroundColor: "#fd7e14", fontWeight: 700 };
+    } else { // 그 외
+      text = `D-${remDays}`;
+      style = { color: "#333", backgroundColor: "#e9ecef" };
+    }
+    return <span style={{...badgeBaseStyle, ...style}}>{text}</span>;
+  }
+
   const formatDate = (d) => d ? d.replace(/-/g, ".") : "미입력";
   const formatPrice = (p) => {
     const n = Number(p);
@@ -39,14 +62,9 @@ export default function EventItem({ group }) {
     return `${n.toLocaleString()}원`;
   };
 
-  // route to map with focus (use primary event id)
-  const mapLink = `/map?focus=${encodeURIComponent(primaryEvent.id || "")}`;
+  // mapLink는 위치보기 삭제로 인해 사용되지 않지만, 상세보기에 id 전달을 위해 유지
+  const mapLink = `/map?focus=${encodeURIComponent(primaryEvent.id || "")}`; 
 
-  // content fields fallback
-  const imageUrl = primaryEvent.imageUrl || "/default-event.png";
-  const desc = primaryEvent.message || primaryEvent.description || "";
-
-  // for mobile small card: show [분류], 업체명(bold), 행사품목(keyword), 가격, D-day, 버튼 row
   const remDays = getRemainingDays(primaryEvent.endDate);
 
   return (
@@ -57,36 +75,56 @@ export default function EventItem({ group }) {
         background: "#fff",
         boxShadow: "0 6px 18px rgba(0,0,0,0.06)",
         transition: "transform .12s ease",
-        cursor: "pointer",
+        cursor: "default", // 위치보기 삭제로 인해 커서 변경
       }}>
-        <div style={{ display: "flex", gap: 8, padding: 10 }}>
-          <img src={imageUrl} alt={primaryEvent.keyword || primaryEvent.storeName}
-            style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 8 }} onError={(e)=>{ e.currentTarget.src = "/default-event.png"; }} />
-
-          <div style={{ flex: 1 }}>
+        {/* 상단: 이미지와 D-day를 나란히 */}
+        <div style={{ display: "flex", gap: 8, padding: 10, position: 'relative' }}>
+          <img 
+            src={primaryEvent.imageUrl || "/default-event.png"} 
+            alt={primaryEvent.keyword || primaryEvent.storeName}
+            style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 8 }} 
+            onError={(e)=>{ e.currentTarget.src = "/default-event.png"; }} 
+          />
+          
+          <div style={{ flex: 1, paddingRight: 40 }}> {/* D-day 뱃지 공간 확보 */}
             <div style={{ fontSize: 12, color: "#007aff", fontWeight: 700 }}>{primaryEvent.category || "기타"}</div>
             <div style={{ fontSize: 15, fontWeight: 800, marginTop: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{primaryEvent.storeName}</div>
-            <div style={{ fontSize: 13, marginTop: 6 }}>행사품목: <strong>{primaryEvent.keyword}</strong></div>
-            <div style={{ fontSize: 14, color: "#28a745", fontWeight: 700, marginTop: 6 }}>{formatPrice(primaryEvent.price)}</div>
+            
+            {/* 가격 */}
+            <div style={{ fontSize: 14, color: "#28a745", fontWeight: 700, marginTop: 6 }}>
+              행사가격: <strong>{formatPrice(primaryEvent.price)}</strong>
+            </div>
+            
+            {/* 품목 */}
+            <div style={{ fontSize: 13, marginTop: 6 }}>
+              행사품목: <strong>{primaryEvent.keyword}</strong>
+            </div>
+          </div>
+          
+          {/* D-day 뱃지 (이미지와 나란히 배치) */}
+          <div style={{ position: 'absolute', top: 10, right: 10 }}>
+            {getDDayBadge(remDays)}
           </div>
         </div>
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 10px", borderTop: "1px solid #f3f3f3" }}>
-          <div style={{ fontSize: 12, color: remDays === null ? "#666" : (remDays < 0 ? "#999" : (remDays === 0 ? "#dc3545" : "#333")) }}>
-            {remDays === null ? "기간 미정" : remDays < 0 ? "종료됨" : (remDays === 0 ? "D-day" : `D-${remDays}`)}
-          </div>
+        {/* 하단: 상세보기/다른행사 버튼 */}
+        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", padding: "8px 10px", borderTop: "1px solid #f3f3f3" }}>
+          
+          {/* 위치보기 삭제 */}
 
-          <div style={{ display: "flex", gap: 8 }}>
-            <Link href={mapLink} style={actionBtnStyle}>위치보기</Link>
-            <button onClick={() => { setActiveIdx(0); setModalOpen(true); }} style={actionBtnStyle}>상세보기</button>
-            {allEvents.length > 1 && (
-              <button onClick={() => { setActiveIdx(0); setModalOpen(true); }} style={actionBtnStyle}>다른행사</button>
-            )}
-          </div>
+          {allEvents.length > 1 && (
+            <button onClick={() => { setActiveIdx(0); setModalOpen(true); }} style={actionBtnStyle}>
+              다른행사
+            </button>
+          )}
+
+          <button onClick={() => { setActiveIdx(0); setModalOpen(true); }} style={{...actionBtnStyle, marginLeft: allEvents.length > 1 ? 8 : 0}}>
+            상세보기
+          </button>
         </div>
       </div>
 
-      {/* Modal (mobile optimized) */}
+      {/* Modal (mobile optimized) - 로직은 기존 유지, 위치보기 버튼 삭제만 반영 */}
       {isModalOpen && (
         <div style={modalOverlayStyle} onClick={() => setModalOpen(false)}>
           <div style={modalBoxStyle} onClick={(e)=>e.stopPropagation()}>
@@ -120,7 +158,9 @@ export default function EventItem({ group }) {
                       }}>
                       <div style={{ fontWeight: 700, fontSize: 13 }}>{ev.keyword}</div>
                       <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>{ev.startDate ? ev.startDate.replace(/-/g, ".") : "기간 미입력"} ~ {ev.endDate ? ev.endDate.replace(/-/g, ".") : "미입력"}</div>
-                      <div style={{ fontSize: 12, color: days === 0 ? "#dc3545" : "#666" }}>{days === null ? "" : (days < 0 ? "종료" : (days === 0 ? "D-day" : `D-${days}`))}</div>
+                      <div style={{ fontSize: 12, color: days === 0 ? "#dc3545" : "#666" }}>
+                        {days === null ? "" : (days < 0 ? "종료" : (days === 0 ? "D-day" : `D-${days}`))}
+                      </div>
                     </button>
                   );
                 })}
@@ -134,7 +174,9 @@ export default function EventItem({ group }) {
                   <div style={{ marginTop: 8, fontSize: 14 }}>
                     <strong>행사품목:</strong> {allEvents[activeIdx].keyword}
                   </div>
-                  <div style={{ marginTop: 8, fontSize: 16, color: "#28a745", fontWeight: 800 }}>{formatPrice(allEvents[activeIdx].price)}</div>
+                  <div style={{ marginTop: 8, fontSize: 16, color: "#28a745", fontWeight: 800 }}>
+                    행사가격: {formatPrice(allEvents[activeIdx].price)}
+                  </div>
                   <div style={{ marginTop: 8, fontSize: 13, color: "#666" }}>
                     <strong>기간:</strong> {formatDate(allEvents[activeIdx].startDate)} ~ {formatDate(allEvents[activeIdx].endDate)}
                     &nbsp; {(() => {
@@ -153,18 +195,7 @@ export default function EventItem({ group }) {
                   </div>
 
                   <div style={{ marginTop: 12, display: "flex", gap: 8 }}>
-                    <Link href={`/map?focus=${encodeURIComponent(allEvents[activeIdx].id || "")}`} style={{
-                      padding: "8px 12px",
-                      borderRadius: 8,
-                      background: "#f7e600",
-                      border: "none",
-                      fontWeight: 800,
-                      cursor: "pointer",
-                      textDecoration: "none"
-                    }}>
-                      위치보기
-                    </Link>
-
+                    {/* 위치보기 삭제, 길찾기만 유지 */}
                     <a href={`https://map.kakao.com/?sName=현재위치&eName=${encodeURIComponent(allEvents[activeIdx].storeName||allEvents[activeIdx].keyword)}&eX=${allEvents[activeIdx].lng}&eY=${allEvents[activeIdx].lat}&eType=PLACE`} target="_blank" rel="noreferrer" style={{
                       padding: "8px 12px",
                       borderRadius: 8,
@@ -186,6 +217,7 @@ export default function EventItem({ group }) {
   );
 }
 
+// Global Styles (기존 EventItem 코드에서 분리)
 const actionBtnStyle = {
   padding: "6px 8px",
   borderRadius: 8,
@@ -195,6 +227,17 @@ const actionBtnStyle = {
   fontSize: 12,
   textDecoration: "none",
   color: "#333",
+  fontWeight: 700
+};
+
+const badgeBaseStyle = {
+  padding: "4px 8px",
+  borderRadius: 6,
+  fontSize: 11,
+  fontWeight: 700,
+  minWidth: 50,
+  textAlign: 'center',
+  whiteSpace: 'nowrap'
 };
 
 const modalOverlayStyle = {
