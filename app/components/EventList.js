@@ -2,14 +2,11 @@
 "use client";
 
 import EventItem from "./EventItem";
-import { useState } from "react";
+// useState는 이제 사용되지 않지만, import 자체는 유지
 
-// distinctCategories prop은 이제 HomePageClient의 상단 select에서 사용되므로 EventList에서는 제거
-export default function EventList({ groups = [], allCount = 0, loadMore = ()=>{}}) {
+export default function EventList({ groups = [], allCount = 0, loadMore = ()=>{}, userLikes = {}, toggleLike = ()=>{} }) {
   return (
     <div style={{ paddingBottom: 40 }}>
-      {/* CategoryAccordion 제거됨 - 상단 select에서 처리 */}
-
       <div style={{
         display: "flex",
         flexWrap: "wrap",
@@ -17,9 +14,13 @@ export default function EventList({ groups = [], allCount = 0, loadMore = ()=>{}
         marginTop: 8
       }}>
         {groups.map(g => (
-          // 모바일 최적화를 위해 width를 calc(50% - 6px)로 유지
           <div key={g.groupKey} style={{ width: "calc(50% - 6px)" }}>
-            <EventItem group={g} />
+            {/* (수정) 좋아요 로직 전달 */}
+            <EventItem 
+              group={g} 
+              isLiked={userLikes[g.primaryEvent.id] || false}
+              onToggleLike={() => toggleLike(g.primaryEvent.id)}
+            />
           </div>
         ))}
       </div>

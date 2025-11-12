@@ -1,4 +1,4 @@
-// app/page.js (HomePageClient)
+// app/HomePageClient.js
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
@@ -7,24 +7,51 @@ import Footer from "./components/Footer";
 import HomeBanner from "./components/HomeBanner";
 import EventList from "./components/EventList";
 import Link from "next/link";
-import { collection, getDocs, query } from "firebase/firestore";
-import { db } from "../firebase";
+import { collection, getDocs, query, doc, updateDoc, arrayUnion, arrayRemove } from "firebase/firestore";
+import { db } from "../firebase"; // 경로는 프로젝트 구조에 맞게 확인하세요.
+// import { auth } from "../firebase"; // 좋아요 기능을 위한 인증 모듈은 현재 코드에 없으므로 주석 처리합니다.
 
 export default function HomePageClient() {
   const [allEvents, setAllEvents] = useState([]);
   const [searchText, setSearchText] = useState("");
-  // (수정) categoryFilter 상태를 관리합니다.
-  const [categoryFilter, setCategoryFilter] = useState(""); // empty means no filter
-  const [sortBy, setSortBy] = useState("latest"); // latest, lowPrice, highPrice, distance, rating, reviews
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [sortBy, setSortBy] = useState("latest");
   const [userLocation, setUserLocation] = useState(null);
   const [visibleCount, setVisibleCount] = useState(8);
   const [distinctCategories, setDistinctCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  
+  // (추가) 좋아요 상태 관리 (Key: eventId, Value: boolean)
+  // 실제 연동 시에는 'userId_eventId' 또는 'eventId'를 기준으로 DB에서 좋아요 목록을 가져와야 합니다.
+  // 여기서는 간단한 In-Memory 상태로 구현하고, EventItem/HomeBanner의 ID를 키로 사용합니다.
+  const [userLikes, setUserLikes] = useState({}); 
+  
+  // (추가) 좋아요 토글 함수 (실제 DB 연동은 생략하고 상태만 변경합니다.)
+  const toggleLike = (eventId) => {
+    // const userId = auth.currentUser?.uid; // 실제 연동 시 필요
+    // if (!userId) { /* 로그인 요청 */ return; } 
+    
+    setUserLikes(prev => ({
+      ...prev,
+      [eventId]: !prev[eventId]
+    }));
+    
+    // DB 업데이트 로직 (주석 처리)
+    /*
+    const eventRef = doc(db, "memos", eventId);
+    if (!userLikes[eventId]) {
+      // 좋아요 추가 (DB에 userId를 저장)
+      updateDoc(eventRef, { likedBy: arrayUnion(userId) });
+    } else {
+      // 좋아요 제거
+      updateDoc(eventRef, { likedBy: arrayRemove(userId) });
+    }
+    */
+  };
 
-  // (추가) 카테고리 필터 변경 핸들러
   const handleCategoryFilter = (category) => {
     setCategoryFilter(category);
-    setVisibleCount(8); // 필터가 변경되면 목록을 초기화합니다.
+    setVisibleCount(8);
   };
 
   useEffect(() => {
@@ -36,9 +63,11 @@ export default function HomePageClient() {
         const arr = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
         setAllEvents(arr);
 
-        // 카테고리 목록 추출 및 상태 업데이트
         const cats = Array.from(new Set(arr.map((a) => (a.category || "").trim()).filter(Boolean)));
         setDistinctCategories(cats);
+        
+        // (추가) 실제 좋아요 연동 시: 여기서 사용자 좋아요 목록을 가져와 userLikes 상태를 채워야 합니다.
+
       } catch (e) {
         console.error("fetch events error", e);
       } finally {
@@ -47,7 +76,6 @@ export default function HomePageClient() {
     })();
   }, []);
 
-  // get user location for distance sorting (best-effort)
   useEffect(() => {
     if (!("geolocation" in navigator)) return;
     navigator.geolocation.getCurrentPosition(
@@ -68,33 +96,40 @@ export default function HomePageClient() {
     return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
   };
 
-  // HOT (isHot true) always shown in banner - unaffected by search/category
+  // HOT (isHot true)는 항상 전체 목록 중 isHot=true인 항목으로 필터링
   const hotItems = useMemo(() => allEvents.filter((e) => e.isHot === true), [allEvents]);
 
-  // Filter & Group logic:
+  // 필터링 및 그룹화 로직
   const groupedAndFiltered = useMemo(() => {
-    // raw filter first
     const filterText = (searchText || "").trim().toLowerCase();
     let arr = allEvents.filter((e) => {
-      // exclude expired by default
+      // 1. 기간 만료 제외
       if (e.endDate) {
         const end = new Date(e.endDate + "T23:59:59");
         if (end < new Date()) return false;
       }
-      // **(수정됨)** categoryFilter 상태를 사용한 필터링
-      if (categoryFilter && e.isHot !== true) { // HOT 이벤트는 카테고리 필터링에서 제외
+
+      // **(수정)** 2. 카테고리 필터링 (HOT 이벤트를 제외한 일반 목록만 필터링)
+      // HOT 이벤트는 배너에 별도로 표시되므로, 일반 목록에서는 제외
+      if (e.isHot === true) return false; 
+      
+      if (categoryFilter) {
         if (!e.category) return false;
         if ((e.category || "").trim() !== categoryFilter) return false;
       }
+      
+      // 3. 검색어 필터링
       if (filterText) {
         const matchesStore = e.storeName && e.storeName.toLowerCase().includes(filterText);
         const matchesKeyword = e.keyword && e.keyword.toLowerCase().includes(filterText);
         return matchesStore || matchesKeyword;
       }
+      
+      // 검색어/카테고리 필터링을 통과하고 HOT 이벤트가 아닌 항목
       return true;
     });
 
-    // group by storeName + lat + lng (use strings)
+    // group by storeName + lat + lng (로직 유지)
     const groups = {};
     arr.forEach((ev) => {
       const key = `${(ev.storeName||"").trim()}__${ev.lat}__${ev.lng}`;
@@ -102,7 +137,7 @@ export default function HomePageClient() {
       groups[key].push(ev);
     });
 
-    // For each group choose primary event (logic kept same: shortest duration)
+    // Choose primary event (로직 유지)
     const result = Object.keys(groups).map((k) => {
       const items = groups[k];
 
@@ -144,7 +179,7 @@ export default function HomePageClient() {
       };
     });
 
-    // apply sortBy to result groups
+    // apply sortBy to result groups (로직 유지)
     if (sortBy === "lowPrice") {
       result.sort((a,b)=> (Number(a.primaryEvent.price||0) - Number(b.primaryEvent.price||0)));
     } else if (sortBy === "highPrice") {
@@ -176,22 +211,22 @@ export default function HomePageClient() {
 
       <div style={{ marginTop: 70 }} />
 
-      {/* HOT 배너 */}
+      {/* HOT 배너 (좋아요 로직 전달) */}
       <section style={{ marginTop: 6 }}>
-        <HomeBanner items={hotItems} />
+        <HomeBanner items={hotItems} userLikes={userLikes} toggleLike={toggleLike} />
       </section>
 
-      {/* 필터 / 정렬 / 지도 링크 (모바일 최적화 UI) */}
+      {/* 필터 / 정렬 / 지도 링크 */}
       <section style={{ 
         marginTop: 12, 
         display: "flex", 
         gap: 8, 
         alignItems: "center",
-        flexWrap: 'wrap', // 모바일에서 공간 부족 시 줄바꿈
+        flexWrap: 'wrap',
         justifyContent: 'space-between' 
       }}>
         
-        {/* **(수정됨)** 카테고리 드롭다운 (CategoryAccordion 대신 직접 구현) */}
+        {/* 카테고리 드롭다운 */}
         <select
           value={categoryFilter}
           onChange={(e) => handleCategoryFilter(e.target.value)}
@@ -201,7 +236,7 @@ export default function HomePageClient() {
             border: "1px solid #007aff", 
             backgroundColor: categoryFilter === "" ? "#e8f2ff" : "#fff",
             cursor: "pointer",
-            flexGrow: 1, // 공간 채우기
+            flexGrow: 1,
             minWidth: 90,
             fontWeight: 700
           }}
@@ -234,7 +269,7 @@ export default function HomePageClient() {
             padding: "8px 10px", 
             borderRadius: 8, 
             border: "1px solid #ddd",
-            flexGrow: 1, // 공간 채우기
+            flexGrow: 1,
             minWidth: 100,
           }}
         >
@@ -242,18 +277,19 @@ export default function HomePageClient() {
           <option value="lowPrice">낮은 가격순</option>
           <option value="highPrice">높은 가격순</option>
           <option value="distance">거리순 (내 위치)</option>
-          {/* <option value="rating">별점순</option> (기능 구현 안 됨, 일단 유지) */}
-          {/* <option value="reviews">리뷰 많은순</option> (기능 구현 안 됨, 일단 유지) */}
+          <option value="rating">별점순</option>
+          <option value="reviews">리뷰 많은순</option>
         </select>
       </section>
 
-      {/* 이벤트 목록 (한 줄에 2개) */}
+      {/* 이벤트 목록 (좋아요 로직 전달) */}
       <section style={{ marginTop: 12 }}>
         <EventList
           groups={visible}
           allCount={groupedAndFiltered.length}
           loadMore={() => setVisibleCount((v)=>v+8)}
-          // distinctCategories와 onCategoryChange는 이제 EventList 내부 CategoryAccordion 대신 상단 select에서 처리
+          userLikes={userLikes} 
+          toggleLike={toggleLike}
         />
       </section>
 
