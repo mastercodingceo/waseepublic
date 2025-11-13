@@ -15,7 +15,7 @@ export default function HomePageClient() {
   const [searchText, setSearchText] = useState("");
   const [categoryFilter, setCategoryFilter] = useState(""); // empty => 전체
   const [sortBy, setSortBy] = useState("latest"); // latest, lowPrice, highPrice, distance
-  const [statusFilter, setStatusFilter] = useState("all"); // all, ongoing, expired
+  const [statusFilter, setStatusFilter] = useState("ongoing"); // all, ongoing, expired
   const [userLocation, setUserLocation] = useState(null);
   const [visibleCount, setVisibleCount] = useState(8);
   const [distinctCategories, setDistinctCategories] = useState([]);
@@ -257,7 +257,7 @@ export default function HomePageClient() {
         <HomeBanner items={hotItems} likedMemos={likedMemos} toggleLike={toggleLike} />
       </section>
 
-      {/* controls: 전체보기(분류) | 찜한행사 | 지도보기 | 정렬(상태포함) */}
+      {/* controls: 전체보기 | 찜한행사 | 지도보기 | 정렬(상태포함) */}
       <section style={{
         marginTop: 12,
         display: "flex",
@@ -280,7 +280,7 @@ export default function HomePageClient() {
             fontWeight: 700
           }}
         >
-          <option value="">전체보기 (분류)</option>
+          <option value="">전체보기</option>
           {distinctCategories.map(c => (
             <option key={c} value={c}>{c}</option>
           ))}
@@ -341,7 +341,7 @@ export default function HomePageClient() {
               minWidth: 120
             }}
           >
-            <option value="all">전체행사</option>
+            
             <option value="ongoing">진행중행사</option>
             <option value="expired">마감된행사</option>
           </select>
