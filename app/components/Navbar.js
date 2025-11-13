@@ -88,3 +88,4 @@ export default function Navbar({ onSearch = () => {} }) {
     </nav>
   );
 }
+//기능완벽
