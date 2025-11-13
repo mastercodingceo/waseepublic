@@ -1,38 +1,25 @@
-// app/components/EventItem.js
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
-
-/**
- * props:
- * group: {
- *   groupKey,
- *   storeName,
- *   lat, lng,
- *   primaryEvent, // event object
- *   allEvents: [ ... ] // array of event objects (same place)
- * }
- * likedMemos: Set (ids)
- * toggleLike: function(id) => void
- */
+import { useState, useEffect } from "react";
 
 export default function EventItem({ group, likedMemos = new Set(), toggleLike = () => {} }) {
   const { primaryEvent, allEvents = [] } = group;
   const [isModalOpen, setModalOpen] = useState(false);
+  const [isListMode, setListMode] = useState(false); // ✅ 목록 모드 구분
   const [activeIdx, setActiveIdx] = useState(0);
 
   useEffect(() => {
-    // ensure activeIdx within bounds when allEvents changes
     if (activeIdx >= allEvents.length) setActiveIdx(0);
   }, [allEvents, activeIdx]);
 
-  // D-day
+  // D-day 계산
   const getRemainingDays = (endDateStr) => {
     if (!endDateStr) return null;
-    const today = new Date(); today.setHours(0,0,0,0);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
     const end = new Date(endDateStr + "T23:59:59");
-    end.setHours(0,0,0,0);
-    const diff = Math.ceil((end - today) / (1000*60*60*24));
+    end.setHours(0, 0, 0, 0);
+    const diff = Math.ceil((end - today) / (1000 * 60 * 60 * 24));
     return diff;
   };
 
@@ -40,9 +27,8 @@ export default function EventItem({ group, likedMemos = new Set(), toggleLike = 
     if (remDays === null || remDays < 0) {
       const text = remDays < 0 ? "종료됨" : "기간 미정";
       const style = { color: "#999", backgroundColor: "#f5f5f5" };
-      return <span style={{...badgeBaseStyle, ...style}}>{text}</span>;
+      return <span style={{ ...badgeBaseStyle, ...style }}>{text}</span>;
     }
-
     let text, style;
     if (remDays === 0) {
       text = "🔥 D-DAY";
@@ -57,7 +43,7 @@ export default function EventItem({ group, likedMemos = new Set(), toggleLike = 
       text = `D-${remDays}`;
       style = { color: "#333", backgroundColor: "#e9ecef" };
     }
-    return <span style={{...badgeBaseStyle, ...style}}>{text}</span>;
+    return <span style={{ ...badgeBaseStyle, ...style }}>{text}</span>;
   };
 
   const formatPrice = (p) => {
@@ -65,173 +51,246 @@ export default function EventItem({ group, likedMemos = new Set(), toggleLike = 
     if (!p || isNaN(n) || n === 0) return "가격 미정";
     return `${n.toLocaleString()}원`;
   };
-  const formatDate = (d) => d ? d.replace(/-/g, ".") : "미입력";
+
+  const formatDate = (d) => (d ? d.replace(/-/g, ".") : "미입력");
 
   const remDays = getRemainingDays(primaryEvent?.endDate);
-
   const isLiked = likedMemos && primaryEvent && likedMemos.has(primaryEvent.id);
 
   return (
     <>
-      <div style={{
-        borderRadius: 12,
-        overflow: "hidden",
-        background: "#fff",
-        boxShadow: "0 6px 18px rgba(0,0,0,0.06)",
-        transition: "transform .12s ease",
-        cursor: "default",
-        position: "relative"
-      }}>
-        {/* Heart (찜) */}
+      <div
+        style={{
+          borderRadius: 12,
+          overflow: "hidden",
+          background: "#fff",
+          boxShadow: "0 6px 18px rgba(0,0,0,0.06)",
+          transition: "transform .12s ease",
+          cursor: "default",
+          position: "relative",
+        }}
+      >
+        {/* D-day (좌측 상단) */}
+        <div style={{ position: "absolute", top: 6, left: 8, transform: "scale(0.67)", transformOrigin: "top left" }}>
+          {getDDayBadge(remDays)}
+        </div>
+
+        {/* 찜 하트 (우측 상단) */}
         <button
           onClick={() => primaryEvent && toggleLike(primaryEvent.id)}
           title={isLiked ? "찜 해제" : "찜하기"}
           style={{
             position: "absolute",
-            top: 8,
-            right: 8,
+            top: 6,
+            right: 6,
             zIndex: 5,
             border: "none",
             background: "transparent",
-            fontSize: 18,
-            cursor: "pointer"
+            fontSize: 12,
+            cursor: "pointer",
           }}
         >
           {isLiked ? "❤️" : "🤍"}
         </button>
 
-        {/* top area */}
-        <div style={{ display: "flex", gap: 8, padding: 10, position: 'relative', alignItems: "center" }}>
+        {/* 업체명 */}
+        <div
+          style={{
+            textAlign: "center",
+            fontSize: 16,
+            fontWeight: 800,
+            marginTop: 32,
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            padding: "0 8px",
+          }}
+        >
+          {primaryEvent?.storeName || "업체명 미입력"}
+        </div>
+
+        {/* 이미지 */}
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 10 }}>
           <img
             src={primaryEvent?.imageUrl || "/default-event.png"}
             alt={primaryEvent?.keyword || primaryEvent?.storeName || "thumb"}
-            style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 8, flexShrink: 0 }}
-            onError={(e)=>{ e.currentTarget.src = "/default-event.png"; }}
+            style={{
+              width: 80,
+              height: 80,
+              objectFit: "cover",
+              borderRadius: 8,
+            }}
+            onError={(e) => {
+              e.currentTarget.src = "/default-event.png";
+            }}
           />
-
-          <div style={{ flex: 1, paddingRight: 8, minWidth: 0 }}>
-            <div style={{ fontSize: 12, color: "#007aff", fontWeight: 700 }}>
-              {primaryEvent?.category || "기타"}
-            </div>
-
-            <div style={{ fontSize: 15, fontWeight: 800, marginTop: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {primaryEvent?.storeName || "업체명 미입력"}
-            </div>
-
-            {/* 행사품목 (텍스트 label removed per req) */}
-            <div style={{ fontSize: 13, marginTop: 6 }}>
-              <strong>{primaryEvent?.keyword || "품목 미입력"}</strong>
-            </div>
-
-            {/* 가격 (label text removed per req; show only value) */}
-            <div style={{ fontSize: 14, color: "#28a745", fontWeight: 700, marginTop: 6 }}>
-              <strong>{formatPrice(primaryEvent?.price)}</strong>
-            </div>
-          </div>
-
-          {/* D-day badge */}
-          <div style={{ position: 'absolute', top: 10, right: 44 }}>
-            {getDDayBadge(remDays)}
-          </div>
         </div>
 
-        {/* bottom actions */}
-        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", padding: "8px 10px", borderTop: "1px solid #f3f3f3" }}>
+        {/* 품목 */}
+        <div
+          style={{
+            fontSize: 13,
+            marginTop: 10,
+            paddingLeft: 10,
+            textAlign: "left",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+          }}
+        >
+          {primaryEvent?.keyword || "품목 미입력"}
+        </div>
+
+        {/* 가격 */}
+        <div
+          style={{
+            fontSize: 14,
+            color: "#28a745",
+            fontWeight: 700,
+            marginTop: 6,
+            paddingLeft: 10,
+            textAlign: "left",
+          }}
+        >
+          {formatPrice(primaryEvent?.price)}
+        </div>
+
+        {/* 하단 버튼 */}
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            alignItems: "center",
+            padding: "8px 10px",
+            borderTop: "1px solid #f3f3f3",
+            marginTop: 8,
+          }}
+        >
           {allEvents.length > 1 && (
-            <button onClick={() => { setActiveIdx(0); setModalOpen(true); }} style={actionBtnStyle}>
+            <button
+              onClick={() => {
+                setListMode(true); // ✅ 목록 모드
+                setModalOpen(true);
+              }}
+              style={actionBtnStyle}
+            >
               다른행사
             </button>
           )}
-          <button onClick={() => { setActiveIdx(0); setModalOpen(true); }} style={{...actionBtnStyle, marginLeft: allEvents.length > 1 ? 8 : 0}}>
+          <button
+            onClick={() => {
+              setListMode(false); // ✅ 상세 모드
+              setActiveIdx(0);
+              setModalOpen(true);
+            }}
+            style={{
+              ...actionBtnStyle,
+              marginLeft: allEvents.length > 1 ? 8 : 0,
+            }}
+          >
             상세보기
           </button>
         </div>
       </div>
 
-      {/* Modal */}
+      {/* ✅ 모달 */}
       {isModalOpen && (
         <div style={modalOverlayStyle} onClick={() => setModalOpen(false)}>
-          <div style={modalBoxStyle} onClick={(e)=>e.stopPropagation()}>
-            <button onClick={() => setModalOpen(false)} style={closeBtnStyle}>✖</button>
+          <div style={modalBoxStyle} onClick={(e) => e.stopPropagation()}>
+            <button onClick={() => setModalOpen(false)} style={closeBtnStyle}>
+              ✖
+            </button>
 
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <img src={allEvents[activeIdx]?.imageUrl || "/default-event.png"} alt="thumb" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 8 }} onError={(e)=>{ e.currentTarget.src = "/default-event.png"; }} />
-              <div>
-                <div style={{ fontSize: 18, fontWeight: 800 }}>{allEvents[activeIdx]?.storeName}</div>
-                <div style={{ color: "#dc3545", fontWeight: 800 }}>{allEvents[activeIdx]?.keyword}</div>
-              </div>
-            </div>
-
-            <div style={{ marginTop: 10 }}>
-              <div style={{ display: "flex", gap: 6, overflowX: "auto", marginBottom: 8 }}>
-                {allEvents.map((ev, idx) => {
-                  const days = getRemainingDays(ev.endDate);
-                  return (
-                    <button key={ev.id || idx}
-                      onClick={() => setActiveIdx(idx)}
+            {/* 다른행사보기 모드 */}
+            {isListMode ? (
+              <>
+                <h3 style={{ fontSize: 18, fontWeight: 800, marginBottom: 10 }}>
+                  {primaryEvent?.storeName}의 다른 행사
+                </h3>
+                {allEvents.map((ev, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      padding: "8px 0",
+                      borderBottom: "1px solid #eee",
+                    }}
+                  >
+                    <img
+                      src={ev.imageUrl || "/default-event.png"}
+                      alt={ev.keyword || "thumb"}
                       style={{
-                        padding: "6px 10px",
-                        borderRadius: 8,
-                        border: idx === activeIdx ? "2px solid #007aff" : "1px solid #eee",
-                        background: idx === activeIdx ? "#e8f2ff" : "#fff",
-                        cursor: "pointer",
-                        fontSize: 13,
-                        minWidth: 140,
-                        textAlign: "left",
-                      }}>
-                      <div style={{ fontWeight: 700, fontSize: 13 }}>{ev.keyword}</div>
-                      <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>{ev.startDate ? ev.startDate.replace(/-/g, ".") : "기간 미입력"} ~ {ev.endDate ? ev.endDate.replace(/-/g, ".") : "미입력"}</div>
-                      <div style={{ fontSize: 12, color: days === 0 ? "#dc3545" : "#666" }}>
-                        {days === null ? "" : (days < 0 ? "종료" : (days === 0 ? "D-day" : `D-${days}`))}
+                        width: 60,
+                        height: 60,
+                        borderRadius: 6,
+                        objectFit: "cover",
+                      }}
+                      onError={(e) => (e.currentTarget.src = "/default-event.png")}
+                    />
+                    <div>
+                      <div style={{ fontSize: 15, fontWeight: 700 }}>{ev.keyword || "품목 미입력"}</div>
+                      <div style={{ fontSize: 13, color: "#28a745", fontWeight: 700 }}>
+                        {formatPrice(ev.price)}
                       </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {allEvents[activeIdx] && (
-                <div style={{ padding: 10, borderRadius: 8, background: "#fff", border: "1px solid #f0f0f0" }}>
-                  <div style={{ fontSize: 13, color: "#888" }}>[{allEvents[activeIdx].category || "기타"}]</div>
-                  <div style={{ fontSize: 16, fontWeight: 800, marginTop: 6 }}>{allEvents[activeIdx].storeName}</div>
-
-                  <div style={{ marginTop: 8, fontSize: 14 }}>
-                    <strong>행사품목:</strong> {allEvents[activeIdx].keyword}
+                      <div style={{ fontSize: 12, color: "#666" }}>
+                        {formatDate(ev.startDate)} ~ {formatDate(ev.endDate)}
+                      </div>
+                    </div>
                   </div>
-                  <div style={{ marginTop: 8, fontSize: 16, color: "#28a745", fontWeight: 800 }}>
-                    {formatPrice(allEvents[activeIdx].price)}
-                  </div>
-                  <div style={{ marginTop: 8, fontSize: 13, color: "#666" }}>
-                    <strong>기간:</strong> {formatDate(allEvents[activeIdx].startDate)} ~ {formatDate(allEvents[activeIdx].endDate)}
-                    &nbsp; {(() => {
-                      const d = getRemainingDays(allEvents[activeIdx].endDate);
-                      if (d === null) return null;
-                      if (d < 0) return <span style={{ color: "#999", marginLeft: 6 }}>종료됨</span>;
-                      if (d === 0) return <span style={{ color: "#dc3545", marginLeft: 6 }}>D-day</span>;
-                      return <span style={{ marginLeft: 6 }}>D-{d}</span>;
-                    })()}
-                  </div>
-
-                  <hr style={{ margin: "12px 0", border: "1px solid #f3f3f3" }} />
-
-                  <div style={{ whiteSpace: "pre-wrap", color: "#333", fontSize: 14 }}>
-                    {allEvents[activeIdx].message || allEvents[activeIdx].description || "상세 내용이 없습니다."}
-                  </div>
-
-                  <div style={{ marginTop: 12, display: "flex", gap: 8 }}>
-                    <a href={`https://map.kakao.com/?sName=현재위치&eName=${encodeURIComponent(allEvents[activeIdx].storeName||allEvents[activeIdx].keyword)}&eX=${allEvents[activeIdx].lng}&eY=${allEvents[activeIdx].lat}&eType=PLACE`} target="_blank" rel="noreferrer" style={{
-                      padding: "8px 12px",
-                      borderRadius: 8,
-                      background: "#007aff",
-                      color: "#fff",
-                      textDecoration: "none",
-                      fontWeight: 700
-                    }}>
-                      길찾기
-                    </a>
+                ))}
+              </>
+            ) : (
+              // 상세보기 모드
+              <>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <img
+                    src={allEvents[activeIdx]?.imageUrl || "/default-event.png"}
+                    alt="thumb"
+                    style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 8 }}
+                    onError={(e) => {
+                      e.currentTarget.src = "/default-event.png";
+                    }}
+                  />
+                  <div>
+                    <div style={{ fontSize: 18, fontWeight: 800 }}>{allEvents[activeIdx]?.storeName}</div>
+                    <div style={{ color: "#dc3545", fontWeight: 800 }}>{allEvents[activeIdx]?.keyword}</div>
                   </div>
                 </div>
-              )}
-            </div>
+
+                <div style={{ marginTop: 10 }}>
+                  {allEvents[activeIdx] && (
+                    <div style={{ padding: 10, borderRadius: 8, background: "#fff", border: "1px solid #f0f0f0" }}>
+                      <div style={{ fontSize: 13, color: "#888" }}>
+                        [{allEvents[activeIdx].category || "기타"}]
+                      </div>
+                      <div style={{ fontSize: 16, fontWeight: 800, marginTop: 6 }}>
+                        {allEvents[activeIdx].storeName}
+                      </div>
+                      <div style={{ marginTop: 8, fontSize: 14 }}>
+                        <strong>행사품목:</strong> {allEvents[activeIdx].keyword}
+                      </div>
+                      <div
+                        style={{
+                          marginTop: 8,
+                          fontSize: 16,
+                          color: "#28a745",
+                          fontWeight: 800,
+                        }}
+                      >
+                        {formatPrice(allEvents[activeIdx].price)}
+                      </div>
+                      <div style={{ marginTop: 8, fontSize: 13, color: "#666" }}>
+                        <strong>기간:</strong>{" "}
+                        {formatDate(allEvents[activeIdx].startDate)} ~{" "}
+                        {formatDate(allEvents[activeIdx].endDate)}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -239,7 +298,7 @@ export default function EventItem({ group, likedMemos = new Set(), toggleLike = 
   );
 }
 
-// styles
+// ✅ styles
 const actionBtnStyle = {
   padding: "6px 8px",
   borderRadius: 8,
@@ -249,7 +308,7 @@ const actionBtnStyle = {
   fontSize: 12,
   textDecoration: "none",
   color: "#333",
-  fontWeight: 700
+  fontWeight: 700,
 };
 
 const badgeBaseStyle = {
@@ -258,8 +317,8 @@ const badgeBaseStyle = {
   fontSize: 11,
   fontWeight: 700,
   minWidth: 50,
-  textAlign: 'center',
-  whiteSpace: 'nowrap'
+  textAlign: "center",
+  whiteSpace: "nowrap",
 };
 
 const modalOverlayStyle = {
@@ -270,7 +329,7 @@ const modalOverlayStyle = {
   justifyContent: "center",
   alignItems: "flex-end",
   zIndex: 2000,
-  padding: 12
+  padding: 12,
 };
 
 const modalBoxStyle = {
@@ -282,7 +341,7 @@ const modalBoxStyle = {
   boxShadow: "0 6px 24px rgba(0,0,0,0.2)",
   maxHeight: "86vh",
   overflow: "auto",
-  position: "relative"
+  position: "relative",
 };
 
 const closeBtnStyle = {
@@ -292,5 +351,5 @@ const closeBtnStyle = {
   background: "transparent",
   border: "none",
   fontSize: 20,
-  cursor: "pointer"
+  cursor: "pointer",
 };
