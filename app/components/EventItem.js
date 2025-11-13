@@ -261,7 +261,14 @@ export default function EventItem({ group, likedMemos = new Set(), toggleLike = 
 
                 <div style={{ marginTop: 10 }}>
                   {allEvents[activeIdx] && (
-                    <div style={{ padding: 10, borderRadius: 8, background: "#fff", border: "1px solid #f0f0f0" }}>
+                    <div
+                      style={{
+                        padding: 10,
+                        borderRadius: 8,
+                        background: "#fff",
+                        border: "1px solid #f0f0f0",
+                      }}
+                    >
                       <div style={{ fontSize: 13, color: "#888" }}>
                         [{allEvents[activeIdx].category || "기타"}]
                       </div>
@@ -286,6 +293,21 @@ export default function EventItem({ group, likedMemos = new Set(), toggleLike = 
                         {formatDate(allEvents[activeIdx].startDate)} ~{" "}
                         {formatDate(allEvents[activeIdx].endDate)}
                       </div>
+
+                      {/* ✅ 상세내용(message) 추가 */}
+                      {allEvents[activeIdx].message && (
+                        <div
+                          style={{
+                            marginTop: 12,
+                            fontSize: 14,
+                            lineHeight: 1.5,
+                            color: "#444",
+                            whiteSpace: "pre-line",
+                          }}
+                        >
+                          {allEvents[activeIdx].message}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
