@@ -1,58 +1,65 @@
 // app/HomePageClient.js
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import HomeBanner from "./components/HomeBanner";
 import EventList from "./components/EventList";
 import Link from "next/link";
-import { collection, getDocs, query, doc, updateDoc, arrayUnion, arrayRemove } from "firebase/firestore";
-import { db } from "../firebase"; // 경로는 프로젝트 구조에 맞게 확인하세요.
-// import { auth } from "../firebase"; // 좋아요 기능을 위한 인증 모듈은 현재 코드에 없으므로 주석 처리합니다.
+import { collection, getDocs, query, deleteDoc, doc } from "firebase/firestore";
+import { db } from "../firebase";
 
 export default function HomePageClient() {
   const [allEvents, setAllEvents] = useState([]);
   const [searchText, setSearchText] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("");
-  const [sortBy, setSortBy] = useState("latest");
+  const [categoryFilter, setCategoryFilter] = useState(""); // empty => 전체
+  const [sortBy, setSortBy] = useState("latest"); // latest, lowPrice, highPrice, distance
+  const [statusFilter, setStatusFilter] = useState("all"); // all, ongoing, expired
   const [userLocation, setUserLocation] = useState(null);
   const [visibleCount, setVisibleCount] = useState(8);
   const [distinctCategories, setDistinctCategories] = useState([]);
   const [loading, setLoading] = useState(true);
-  
-  // (추가) 좋아요 상태 관리 (Key: eventId, Value: boolean)
-  // 실제 연동 시에는 'userId_eventId' 또는 'eventId'를 기준으로 DB에서 좋아요 목록을 가져와야 합니다.
-  // 여기서는 간단한 In-Memory 상태로 구현하고, EventItem/HomeBanner의 ID를 키로 사용합니다.
-  const [userLikes, setUserLikes] = useState({}); 
-  
-  // (추가) 좋아요 토글 함수 (실제 DB 연동은 생략하고 상태만 변경합니다.)
-  const toggleLike = (eventId) => {
-    // const userId = auth.currentUser?.uid; // 실제 연동 시 필요
-    // if (!userId) { /* 로그인 요청 */ return; } 
-    
-    setUserLikes(prev => ({
-      ...prev,
-      [eventId]: !prev[eventId]
-    }));
-    
-    // DB 업데이트 로직 (주석 처리)
-    /*
-    const eventRef = doc(db, "memos", eventId);
-    if (!userLikes[eventId]) {
-      // 좋아요 추가 (DB에 userId를 저장)
-      updateDoc(eventRef, { likedBy: arrayUnion(userId) });
-    } else {
-      // 좋아요 제거
-      updateDoc(eventRef, { likedBy: arrayRemove(userId) });
-    }
-    */
-  };
 
-  const handleCategoryFilter = (category) => {
-    setCategoryFilter(category);
-    setVisibleCount(8);
-  };
+  // liked memos state (Set)
+  const [likedMemos, setLikedMemos] = useState(new Set());
+  const [showOnlyLiked, setShowOnlyLiked] = useState(false);
+
+  // load likes from localStorage & listen to storage events
+  useEffect(() => {
+    const stored = localStorage.getItem('wasee_likes');
+    if (stored) {
+      try {
+        setLikedMemos(new Set(JSON.parse(stored)));
+      } catch (e) { console.error(e); }
+    }
+    const onStorage = (ev) => {
+      if (ev.key === 'wasee_likes') {
+        try {
+          setLikedMemos(new Set(JSON.parse(ev.newValue || "[]")));
+        } catch (e) {}
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  const persistLikes = useCallback((set) => {
+    const arr = Array.from(set);
+    localStorage.setItem('wasee_likes', JSON.stringify(arr));
+    // also update state
+    setLikedMemos(new Set(arr));
+  }, []);
+
+  const toggleLike = useCallback((id) => {
+    setLikedMemos(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      persistLikes(next);
+      return next;
+    });
+  }, [persistLikes]);
 
   useEffect(() => {
     (async () => {
@@ -60,14 +67,14 @@ export default function HomePageClient() {
       try {
         const q = query(collection(db, "memos"));
         const snap = await getDocs(q);
-        const arr = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const arr = snap.docs.map((d) => {
+          const data = d.data();
+          // normalize createdAt to Date
+          return { id: d.id, ...data };
+        });
         setAllEvents(arr);
-
         const cats = Array.from(new Set(arr.map((a) => (a.category || "").trim()).filter(Boolean)));
         setDistinctCategories(cats);
-        
-        // (추가) 실제 좋아요 연동 시: 여기서 사용자 좋아요 목록을 가져와 userLikes 상태를 채워야 합니다.
-
       } catch (e) {
         console.error("fetch events error", e);
       } finally {
@@ -96,40 +103,50 @@ export default function HomePageClient() {
     return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
   };
 
-  // HOT (isHot true)는 항상 전체 목록 중 isHot=true인 항목으로 필터링
+  // HOT items (isHot true)
   const hotItems = useMemo(() => allEvents.filter((e) => e.isHot === true), [allEvents]);
 
-  // 필터링 및 그룹화 로직
+  // grouped & filtered
   const groupedAndFiltered = useMemo(() => {
     const filterText = (searchText || "").trim().toLowerCase();
-    let arr = allEvents.filter((e) => {
-      // 1. 기간 만료 제외
-      if (e.endDate) {
-        const end = new Date(e.endDate + "T23:59:59");
-        if (end < new Date()) return false;
-      }
 
-      // **(수정)** 2. 카테고리 필터링 (HOT 이벤트를 제외한 일반 목록만 필터링)
-      // HOT 이벤트는 배너에 별도로 표시되므로, 일반 목록에서는 제외
-      if (e.isHot === true) return false; 
-      
+    // status helper
+    const isExpired = (e) => {
+      if (!e.endDate) return false;
+      const end = new Date(e.endDate + "T23:59:59");
+      return end < new Date();
+    };
+
+    let arr = allEvents.filter((e) => {
+      // category filter (apply to all)
       if (categoryFilter) {
         if (!e.category) return false;
         if ((e.category || "").trim() !== categoryFilter) return false;
       }
-      
-      // 3. 검색어 필터링
+
+      // status filter
+      if (statusFilter === "ongoing") {
+        if (isExpired(e)) return false;
+      } else if (statusFilter === "expired") {
+        if (!isExpired(e)) return false;
+      }
+
+      // search text
       if (filterText) {
         const matchesStore = e.storeName && e.storeName.toLowerCase().includes(filterText);
         const matchesKeyword = e.keyword && e.keyword.toLowerCase().includes(filterText);
-        return matchesStore || matchesKeyword;
+        if (!matchesStore && !matchesKeyword) return false;
       }
-      
-      // 검색어/카테고리 필터링을 통과하고 HOT 이벤트가 아닌 항목
+
+      // showOnlyLiked
+      if (showOnlyLiked) {
+        if (!likedMemos.has(e.id)) return false;
+      }
+
       return true;
     });
 
-    // group by storeName + lat + lng (로직 유지)
+    // group by storeName + lat + lng
     const groups = {};
     arr.forEach((ev) => {
       const key = `${(ev.storeName||"").trim()}__${ev.lat}__${ev.lng}`;
@@ -137,7 +154,6 @@ export default function HomePageClient() {
       groups[key].push(ev);
     });
 
-    // Choose primary event (로직 유지)
     const result = Object.keys(groups).map((k) => {
       const items = groups[k];
 
@@ -147,9 +163,7 @@ export default function HomePageClient() {
           const e = new Date(it.endDate);
           return Math.max(0, Math.ceil((e - s) / (1000 * 60 * 60 * 24)));
         }
-        if (it.endDate) {
-          return 1;
-        }
+        if (it.endDate) return 1;
         return 999999;
       };
 
@@ -179,7 +193,7 @@ export default function HomePageClient() {
       };
     });
 
-    // apply sortBy to result groups (로직 유지)
+    // sort
     if (sortBy === "lowPrice") {
       result.sort((a,b)=> (Number(a.primaryEvent.price||0) - Number(b.primaryEvent.price||0)));
     } else if (sortBy === "highPrice") {
@@ -199,41 +213,66 @@ export default function HomePageClient() {
     }
 
     return result;
-  }, [allEvents, searchText, categoryFilter, sortBy, userLocation]);
+  }, [allEvents, searchText, categoryFilter, sortBy, userLocation, likedMemos, showOnlyLiked, statusFilter]);
 
   const visible = groupedAndFiltered.slice(0, visibleCount);
 
+  // handle show all (reset filters)
+  const handleShowAll = () => {
+    setSearchText("");
+    setCategoryFilter("");
+    setShowOnlyLiked(false);
+    setStatusFilter("all");
+    setVisibleCount(8);
+  };
+
+  // admin helper: remove expired (not necessary for home, but expose UI)
+  const deleteExpiredFromClient = async () => {
+    // This will just refetch after deletion; actual deletion should be done from admin page
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      const snapshot = await getDocs(collection(db, "memos"));
+      const deletions = [];
+      snapshot.forEach((d) => {
+        const data = d.data();
+        if (data.endDate && data.endDate < today) {
+          deletions.push(deleteDoc(doc(db, "memos", d.id)));
+        }
+      });
+      await Promise.all(deletions);
+      // refresh
+      const snap2 = await getDocs(collection(db, "memos"));
+      setAllEvents(snap2.docs.map(d=>({id:d.id,...d.data()})));
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   return (
     <div style={{ maxWidth: 480, margin: "0 auto", padding: 12 }}>
-      <Navbar
-        onSearch={(text) => { setSearchText(text); setVisibleCount(8); }}
-      />
-
+      <Navbar onSearch={(text) => { setSearchText(text); setVisibleCount(8); }} />
       <div style={{ marginTop: 70 }} />
 
-      {/* HOT 배너 (좋아요 로직 전달) */}
       <section style={{ marginTop: 6 }}>
-        <HomeBanner items={hotItems} userLikes={userLikes} toggleLike={toggleLike} />
+        <HomeBanner items={hotItems} likedMemos={likedMemos} toggleLike={toggleLike} />
       </section>
 
-      {/* 필터 / 정렬 / 지도 링크 */}
-      <section style={{ 
-        marginTop: 12, 
-        display: "flex", 
-        gap: 8, 
+      {/* controls: 전체보기(분류) | 찜한행사 | 지도보기 | 정렬(상태포함) */}
+      <section style={{
+        marginTop: 12,
+        display: "flex",
+        gap: 8,
         alignItems: "center",
         flexWrap: 'wrap',
-        justifyContent: 'space-between' 
+        justifyContent: 'space-between'
       }}>
-        
-        {/* 카테고리 드롭다운 */}
         <select
           value={categoryFilter}
-          onChange={(e) => handleCategoryFilter(e.target.value)}
-          style={{ 
-            padding: "8px 10px", 
-            borderRadius: 8, 
-            border: "1px solid #007aff", 
+          onChange={(e) => { setCategoryFilter(e.target.value); setVisibleCount(8); }}
+          style={{
+            padding: "8px 10px",
+            borderRadius: 8,
+            border: "1px solid #007aff",
             backgroundColor: categoryFilter === "" ? "#e8f2ff" : "#fff",
             cursor: "pointer",
             flexGrow: 1,
@@ -246,6 +285,19 @@ export default function HomePageClient() {
             <option key={c} value={c}>{c}</option>
           ))}
         </select>
+
+        <button onClick={() => { setShowOnlyLiked(prev => !prev); setVisibleCount(8); }} style={{
+          padding: "8px 10px",
+          borderRadius: 8,
+          background: showOnlyLiked ? "#ffc107" : "#fff",
+          border: "1px solid #ccc",
+          minWidth: 96,
+          textAlign: "center",
+          fontWeight: 700,
+          cursor: "pointer"
+        }}>
+          ❤️ 찜한행사
+        </button>
 
         <Link href="/map" style={{
           padding: "8px 10px",
@@ -262,33 +314,46 @@ export default function HomePageClient() {
           지도보기
         </Link>
 
-        <select
-          value={sortBy}
-          onChange={(e) => setSortBy(e.target.value)}
-          style={{ 
-            padding: "8px 10px", 
-            borderRadius: 8, 
-            border: "1px solid #ddd",
-            flexGrow: 1,
-            minWidth: 100,
-          }}
-        >
-          <option value="latest">최신 등록순</option>
-          <option value="lowPrice">낮은 가격순</option>
-          <option value="highPrice">높은 가격순</option>
-          <option value="distance">거리순 (내 위치)</option>
-          <option value="rating">별점순</option>
-          <option value="reviews">리뷰 많은순</option>
-        </select>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", minWidth: 120 }}>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            style={{
+              padding: "8px 10px",
+              borderRadius: 8,
+              border: "1px solid #ddd",
+              minWidth: 100
+            }}
+          >
+            <option value="latest">최신 등록순</option>
+            <option value="lowPrice">낮은 가격순</option>
+            <option value="highPrice">높은 가격순</option>
+            <option value="distance">거리순 (내 위치)</option>
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => { setStatusFilter(e.target.value); setVisibleCount(8); }}
+            style={{
+              padding: "8px 10px",
+              borderRadius: 8,
+              border: "1px solid #ddd",
+              minWidth: 120
+            }}
+          >
+            <option value="all">전체행사</option>
+            <option value="ongoing">진행중행사</option>
+            <option value="expired">마감된행사</option>
+          </select>
+        </div>
       </section>
 
-      {/* 이벤트 목록 (좋아요 로직 전달) */}
       <section style={{ marginTop: 12 }}>
         <EventList
           groups={visible}
           allCount={groupedAndFiltered.length}
           loadMore={() => setVisibleCount((v)=>v+8)}
-          userLikes={userLikes} 
+          likedMemos={likedMemos}
           toggleLike={toggleLike}
         />
       </section>

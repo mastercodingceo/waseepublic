@@ -28,7 +28,6 @@ export default function Navbar({ onSearch = () => {} }) {
       padding: "8px 12px",
       zIndex: 1000
     }}>
-      {/* left: Logo + WASEE (click -> home) */}
       <Link href="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
         <svg width="38" height="38" viewBox="0 0 100 100" style={{ borderRadius: 8 }}>
           <rect x="4" y="4" width="92" height="92" rx="12" fill="#111827" />
@@ -37,7 +36,6 @@ export default function Navbar({ onSearch = () => {} }) {
         <div style={{ fontWeight: 800, fontSize: 18, color: "#111" }}>WASEE</div>
       </Link>
 
-      {/* center: search (flex-grow) */}
       <form onSubmit={(e)=>{ e.preventDefault(); submit(); }} style={{ display: "flex", alignItems: "center", gap: 8, flex: 1 }}>
         <input
           value={q}
@@ -75,7 +73,6 @@ export default function Navbar({ onSearch = () => {} }) {
         </button>
       </form>
 
-      {/* right: 문의하기 (작게) */}
       <Link href="/contact" style={{
         padding: "8px 10px",
         borderRadius: 8,

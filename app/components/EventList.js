@@ -2,9 +2,9 @@
 "use client";
 
 import EventItem from "./EventItem";
-// useState는 이제 사용되지 않지만, import 자체는 유지
 
-export default function EventList({ groups = [], allCount = 0, loadMore = ()=>{}, userLikes = {}, toggleLike = ()=>{} }) {
+// groups: array of group objects
+export default function EventList({ groups = [], allCount = 0, loadMore = ()=>{}, likedMemos = new Set(), toggleLike = ()=>{} }) {
   return (
     <div style={{ paddingBottom: 40 }}>
       <div style={{
@@ -15,12 +15,7 @@ export default function EventList({ groups = [], allCount = 0, loadMore = ()=>{}
       }}>
         {groups.map(g => (
           <div key={g.groupKey} style={{ width: "calc(50% - 6px)" }}>
-            {/* (수정) 좋아요 로직 전달 */}
-            <EventItem 
-              group={g} 
-              isLiked={userLikes[g.primaryEvent.id] || false}
-              onToggleLike={() => toggleLike(g.primaryEvent.id)}
-            />
+            <EventItem group={g} likedMemos={likedMemos} toggleLike={toggleLike} />
           </div>
         ))}
       </div>
