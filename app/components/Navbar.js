@@ -28,7 +28,11 @@ export default function Navbar({ onSearch = () => {} }) {
       padding: "8px 12px",
       zIndex: 1000
     }}>
-      <Link href="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
+      <Link href="/" onClick={() => {
+    setQ("");   // 검색창 초기화
+    onSearch(""); // 부모(HomePageClient) 검색 결과도 초기화
+  }}
+  style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
         <svg width="38" height="38" viewBox="0 0 100 100" style={{ borderRadius: 8 }}>
           <rect x="4" y="4" width="92" height="92" rx="12" fill="#111827" />
           <text x="50" y="62" textAnchor="middle" fontSize="48" fontWeight="700" fill="#fff">W</text>
