@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* --------------------------
-   🔹 글로벌 초기화 및 기본 설정
+    🔹 글로벌 초기화 및 기본 설정
 --------------------------- */
 
 /* 기본 글꼴, 배경색, 텍스트 색상 등 지정 */
@@ -45,4 +45,28 @@ a {
   button:hover {
     @apply opacity-80;
   }
+}
+/* ↓↓↓ 수정된 코드 (map-ui-wrapper 내부의 기본 여백을 강력하게 제거) ↓↓↓ */
+
+.map-ui-wrapper {
+  padding: 8px 12px; /* 전체 Wrapper의 상하 패딩도 줄여서 높이를 더 확보 */
+}
+
+/* map-ui-wrapper 내부의 모든 주요 자식 div의 상하 마진을 0으로 설정 */
+.map-ui-wrapper > div {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+/* h2 제목의 상하 마진도 확실하게 제거 */
+.map-ui-wrapper h2 {
+  margin-top: 0 !important;
+  margin-bottom: 4px !important; /* 제목 아래에 약간의 간격만 남김 */
+}
+
+/* 지도 컨테이너의 상단 마진도 0으로 설정 (page.js에서 관리) */
+.map-ui-wrapper #map {
+  margin-top: 0 !important;
 }
